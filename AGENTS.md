@@ -15,6 +15,9 @@
 
 - `drift` : accès typé à la base SQLite et définition des requêtes.
 - `drift_flutter` : intégration de Drift et de SQLite dans l'application Flutter.
+- `drift_dev` : génération du code Drift et export des schémas de base de données.
+- `build_runner` : exécution des générateurs de code Dart, notamment Drift.
+- `uuid` : génération des identifiants UUID v4 des lignes de la base.
 - `flutter_riverpod` : gestion de l'état et injection des dépendances.
 - `go_router` : déclaration des routes et navigation dans l'application.
 - `material_ui` : composants Material de l'interface Flutter.

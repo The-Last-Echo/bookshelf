@@ -21,6 +21,8 @@ Android d'abord. Le projet ne requiert ni compte, ni publicité, ni service Goog
 
 ## Conséquences
 
-Les dépendances sont limitées à ces quatre bibliothèques. La base et le modèle
-métier seront ajoutés ultérieurement, avec des tests unitaires pour toute logique
-métier.
+Les dépendances applicatives restent limitées aux bibliothèques autorisées dans
+`AGENTS.md`. `drift_dev` et `build_runner` sont des outils de développement pour
+générer le code et exporter les schémas ; `uuid` génère les identifiants de la
+base. Le modèle de données est documenté dans
+[`0003-modele-de-donnees.md`](0003-modele-de-donnees.md).
