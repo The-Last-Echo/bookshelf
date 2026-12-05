@@ -10,6 +10,12 @@
 - Ne jamais masquer un avertissement ou une erreur du linter (ignore, exclusion)
   sans accord explicite du propriétaire du projet ; signaler le problème à la
   place.
+- Ne jamais commiter ni pousser sans demande explicite.
+- Ne jamais ajouter de ligne `Co-authored-by` ni de mention d'outil dans les
+  messages de commit.
+- `lib/domain` n'importe ni Flutter ni Drift.
+- Toute modification du schéma exige une migration Drift et un nouvel export
+  dans `drift_schemas/`.
 
 ## Dépendances autorisées
 

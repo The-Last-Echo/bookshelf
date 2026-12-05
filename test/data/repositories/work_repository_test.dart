@@ -1,0 +1,180 @@
+import 'dart:async';
+
+import 'package:bookshelf/data/database/app_database.dart';
+import 'package:bookshelf/data/repositories/drift_work_repository.dart';
+import 'package:bookshelf/domain/models/edition.dart';
+import 'package:bookshelf/domain/models/work.dart' as domain;
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  late AppDatabase database;
+  late DriftWorkRepository repository;
+
+  setUp(() {
+    database = AppDatabase.forTesting();
+    repository = DriftWorkRepository(database);
+  });
+
+  tearDown(() async {
+    await database.close();
+  });
+
+  test('reuses names regardless of case and surrounding spaces', () async {
+    await repository.createWork(
+      title: 'First work',
+      authors: ['  Alex Example '],
+      genres: ['  Fantasy '],
+      summary: '',
+    );
+    await repository.createWork(
+      title: 'Second work',
+      authors: ['alex example'],
+      genres: ['fantasy'],
+      summary: '',
+    );
+
+    expect(await database.select(database.authors).get(), hasLength(1));
+    expect(await database.select(database.genres).get(), hasLength(1));
+  });
+
+  test('rolls back all rows when edition ID generation fails', () async {
+    var generatedIds = 0;
+    final failingRepository = DriftWorkRepository(
+      database,
+      idGenerator: () {
+        generatedIds++;
+        if (generatedIds == 6) {
+          throw StateError('Edition ID generation failed.');
+        }
+        return 'id-$generatedIds';
+      },
+    );
+
+    await expectLater(
+      failingRepository.createWork(
+        title: 'Atomic work',
+        authors: ['Author'],
+        genres: ['Genre'],
+        summary: '',
+        edition: const EditionDraft(
+          publisher: 'Publisher',
+          pageCount: 100,
+          language: 'en',
+          coverPath: '',
+        ),
+      ),
+      throwsA(isA<StateError>()),
+    );
+
+    expect(await database.select(database.works).get(), isEmpty);
+    expect(await database.select(database.authors).get(), isEmpty);
+    expect(await database.select(database.genres).get(), isEmpty);
+  });
+
+  test('watchWorks excludes soft-deleted works', () async {
+    final iterator = StreamIterator<List<domain.Work>>(repository.watchWorks());
+    expect(await iterator.moveNext(), isTrue);
+    expect(iterator.current, isEmpty);
+
+    final work = await repository.createWork(
+      title: 'Visible work',
+      authors: [],
+      genres: [],
+      summary: '',
+    );
+    expect(await iterator.moveNext(), isTrue);
+    expect(iterator.current.map((item) => item.id), [work.id]);
+
+    await repository.softDeleteWork(work.id);
+    expect(await iterator.moveNext(), isTrue);
+    expect(iterator.current, isEmpty);
+    await iterator.cancel();
+  });
+
+  test('searches by title and author', () async {
+    final titleMatch = await repository.createWork(
+      title: 'A distant shore',
+      authors: ['Morgan Example'],
+      genres: [],
+      summary: '',
+    );
+    final authorMatch = await repository.createWork(
+      title: 'Another story',
+      authors: ['Riley Author'],
+      genres: [],
+      summary: '',
+    );
+
+    expect((await repository.searchWorks('DISTANT')).map((work) => work.id), [
+      titleMatch.id,
+    ]);
+    expect(
+      (await repository.searchWorks('riley author')).map((work) => work.id),
+      [authorMatch.id],
+    );
+  });
+
+  test('updates updatedAt when a work changes', () async {
+    var now = DateTime.utc(2026, 12, 5);
+    final clockedRepository = DriftWorkRepository(database, clock: () => now);
+    final work = await clockedRepository.createWork(
+      title: 'Original title',
+      authors: [],
+      genres: [],
+      summary: '',
+    );
+    final originalUpdatedAt = work.updatedAt;
+    now = now.add(const Duration(seconds: 1));
+
+    await clockedRepository.updateWork(work.copyWith(title: 'Updated title'));
+
+    final storedWork = await (database.select(
+      database.works,
+    )..where((row) => row.id.equals(work.id))).getSingle();
+    expect(storedWork.updatedAt, now);
+    expect(storedWork.updatedAt, isNot(originalUpdatedAt));
+  });
+
+  test('accepts a blank ISBN for an old edition', () async {
+    final work = await repository.createWork(
+      title: 'Old book',
+      authors: [],
+      genres: [],
+      summary: '',
+      edition: const EditionDraft(
+        isbn: '  ',
+        publisher: 'Publisher',
+        pageCount: 100,
+        language: 'en',
+        coverPath: '',
+      ),
+    );
+
+    final edition = await database.select(database.editions).getSingle();
+    expect(edition.workId, work.id);
+    expect(edition.isbn, isNull);
+  });
+
+  test('stores ISBN-10 as ISBN-13 and searches by ISBN-10', () async {
+    await repository.createWork(
+      title: 'Edition with ISBN',
+      authors: [],
+      genres: [],
+      summary: '',
+      edition: const EditionDraft(
+        isbn: '0-306-40615-2',
+        publisher: 'Publisher',
+        pageCount: 100,
+        language: 'en',
+        coverPath: '',
+      ),
+    );
+
+    final storedEdition = await database.select(database.editions).getSingle();
+    expect(storedEdition.isbn, '9780306406157');
+    expect(
+      (await repository.findEditionByIsbn('0306406152'))?.id,
+      storedEdition.id,
+    );
+  });
+}
