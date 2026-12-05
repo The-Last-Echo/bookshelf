@@ -45,10 +45,62 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting() : super(NativeDatabase.memory());
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
+    onUpgrade: (m, from, to) async {
+      if (from < 2) {
+        await customStatement('PRAGMA foreign_keys = OFF');
+        await m.alterTable(
+          // Recreate this table through Drift while preserving its data.
+          // ignore: experimental_member_use
+          TableMigration(
+            works,
+            columnTransformer: {
+              works.summary: CustomExpression<String>("NULLIF(summary, '')"),
+            },
+          ),
+        );
+        await m.alterTable(
+          // Recreate this table through Drift while preserving its data.
+          // ignore: experimental_member_use
+          TableMigration(
+            editions,
+            columnTransformer: {
+              editions.publisher: CustomExpression<String>(
+                "NULLIF(publisher, '')",
+              ),
+              editions.pageCount: CustomExpression<int>(
+                'NULLIF(page_count, 0)',
+              ),
+              editions.language: CustomExpression<String>(
+                "NULLIF(language, '')",
+              ),
+              editions.coverPath: CustomExpression<String>(
+                "NULLIF(cover_path, '')",
+              ),
+            },
+          ),
+        );
+        await m.alterTable(
+          // Recreate this table through Drift while preserving its data.
+          // ignore: experimental_member_use
+          TableMigration(
+            copies,
+            columnTransformer: {
+              copies.purchasePlace: CustomExpression<String>(
+                "NULLIF(purchase_place, '')",
+              ),
+              copies.condition: CustomExpression<String>(
+                "NULLIF(condition, '')",
+              ),
+            },
+          ),
+        );
+        await customStatement('PRAGMA foreign_keys = ON');
+      }
+    },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
     },

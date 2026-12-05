@@ -424,9 +424,9 @@ class $WorksTable extends Works with TableInfo<$WorksTable, WorkRow> {
   late final GeneratedColumn<String> summary = GeneratedColumn<String>(
     'summary',
     aliasedName,
-    false,
+    true,
     type: DriftSqlType.string,
-    requiredDuringInsert: true,
+    requiredDuringInsert: false,
   );
   @override
   List<GeneratedColumn> get $columns => [
@@ -465,8 +465,6 @@ class $WorksTable extends Works with TableInfo<$WorksTable, WorkRow> {
         _summaryMeta,
         summary.isAcceptableOrUnknown(data['summary']!, _summaryMeta),
       );
-    } else if (isInserting) {
-      context.missing(_summaryMeta);
     }
     return context;
   }
@@ -506,7 +504,7 @@ class $WorksTable extends Works with TableInfo<$WorksTable, WorkRow> {
       summary: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}summary'],
-      )!,
+      ),
     );
   }
 
@@ -531,14 +529,14 @@ class WorkRow extends DataClass implements Insertable<WorkRow> {
   final DateTime updatedAt;
   final DateTime? deletedAt;
   final String title;
-  final String summary;
+  final String? summary;
   const WorkRow({
     required this.id,
     required this.createdAt,
     required this.updatedAt,
     this.deletedAt,
     required this.title,
-    required this.summary,
+    this.summary,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -560,7 +558,9 @@ class WorkRow extends DataClass implements Insertable<WorkRow> {
       );
     }
     map['title'] = Variable<String>(title);
-    map['summary'] = Variable<String>(summary);
+    if (!nullToAbsent || summary != null) {
+      map['summary'] = Variable<String>(summary);
+    }
     return map;
   }
 
@@ -573,7 +573,9 @@ class WorkRow extends DataClass implements Insertable<WorkRow> {
           ? const Value.absent()
           : Value(deletedAt),
       title: Value(title),
-      summary: Value(summary),
+      summary: summary == null && nullToAbsent
+          ? const Value.absent()
+          : Value(summary),
     );
   }
 
@@ -588,7 +590,7 @@ class WorkRow extends DataClass implements Insertable<WorkRow> {
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
       title: serializer.fromJson<String>(json['title']),
-      summary: serializer.fromJson<String>(json['summary']),
+      summary: serializer.fromJson<String?>(json['summary']),
     );
   }
   @override
@@ -600,7 +602,7 @@ class WorkRow extends DataClass implements Insertable<WorkRow> {
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
       'deletedAt': serializer.toJson<DateTime?>(deletedAt),
       'title': serializer.toJson<String>(title),
-      'summary': serializer.toJson<String>(summary),
+      'summary': serializer.toJson<String?>(summary),
     };
   }
 
@@ -610,14 +612,14 @@ class WorkRow extends DataClass implements Insertable<WorkRow> {
     DateTime? updatedAt,
     Value<DateTime?> deletedAt = const Value.absent(),
     String? title,
-    String? summary,
+    Value<String?> summary = const Value.absent(),
   }) => WorkRow(
     id: id ?? this.id,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
     deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
     title: title ?? this.title,
-    summary: summary ?? this.summary,
+    summary: summary.present ? summary.value : this.summary,
   );
   WorkRow copyWithCompanion(WorksCompanion data) {
     return WorkRow(
@@ -664,7 +666,7 @@ class WorksCompanion extends UpdateCompanion<WorkRow> {
   final Value<DateTime> updatedAt;
   final Value<DateTime?> deletedAt;
   final Value<String> title;
-  final Value<String> summary;
+  final Value<String?> summary;
   final Value<int> rowid;
   const WorksCompanion({
     this.id = const Value.absent(),
@@ -681,10 +683,9 @@ class WorksCompanion extends UpdateCompanion<WorkRow> {
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
     required String title,
-    required String summary,
+    this.summary = const Value.absent(),
     this.rowid = const Value.absent(),
-  }) : title = Value(title),
-       summary = Value(summary);
+  }) : title = Value(title);
   static Insertable<WorkRow> custom({
     Expression<String>? id,
     Expression<DateTime>? createdAt,
@@ -711,7 +712,7 @@ class WorksCompanion extends UpdateCompanion<WorkRow> {
     Value<DateTime>? updatedAt,
     Value<DateTime?>? deletedAt,
     Value<String>? title,
-    Value<String>? summary,
+    Value<String?>? summary,
     Value<int>? rowid,
   }) {
     return WorksCompanion(
@@ -2024,9 +2025,9 @@ class $EditionsTable extends Editions
   late final GeneratedColumn<String> publisher = GeneratedColumn<String>(
     'publisher',
     aliasedName,
-    false,
+    true,
     type: DriftSqlType.string,
-    requiredDuringInsert: true,
+    requiredDuringInsert: false,
   );
   static const VerificationMeta _pageCountMeta = const VerificationMeta(
     'pageCount',
@@ -2035,9 +2036,9 @@ class $EditionsTable extends Editions
   late final GeneratedColumn<int> pageCount = GeneratedColumn<int>(
     'page_count',
     aliasedName,
-    false,
+    true,
     type: DriftSqlType.int,
-    requiredDuringInsert: true,
+    requiredDuringInsert: false,
   );
   static const VerificationMeta _languageMeta = const VerificationMeta(
     'language',
@@ -2046,9 +2047,9 @@ class $EditionsTable extends Editions
   late final GeneratedColumn<String> language = GeneratedColumn<String>(
     'language',
     aliasedName,
-    false,
+    true,
     type: DriftSqlType.string,
-    requiredDuringInsert: true,
+    requiredDuringInsert: false,
   );
   static const VerificationMeta _coverPathMeta = const VerificationMeta(
     'coverPath',
@@ -2057,9 +2058,9 @@ class $EditionsTable extends Editions
   late final GeneratedColumn<String> coverPath = GeneratedColumn<String>(
     'cover_path',
     aliasedName,
-    false,
+    true,
     type: DriftSqlType.string,
-    requiredDuringInsert: true,
+    requiredDuringInsert: false,
   );
   static const VerificationMeta _formatMeta = const VerificationMeta('format');
   @override
@@ -2119,32 +2120,24 @@ class $EditionsTable extends Editions
         _publisherMeta,
         publisher.isAcceptableOrUnknown(data['publisher']!, _publisherMeta),
       );
-    } else if (isInserting) {
-      context.missing(_publisherMeta);
     }
     if (data.containsKey('page_count')) {
       context.handle(
         _pageCountMeta,
         pageCount.isAcceptableOrUnknown(data['page_count']!, _pageCountMeta),
       );
-    } else if (isInserting) {
-      context.missing(_pageCountMeta);
     }
     if (data.containsKey('language')) {
       context.handle(
         _languageMeta,
         language.isAcceptableOrUnknown(data['language']!, _languageMeta),
       );
-    } else if (isInserting) {
-      context.missing(_languageMeta);
     }
     if (data.containsKey('cover_path')) {
       context.handle(
         _coverPathMeta,
         coverPath.isAcceptableOrUnknown(data['cover_path']!, _coverPathMeta),
       );
-    } else if (isInserting) {
-      context.missing(_coverPathMeta);
     }
     if (data.containsKey('format')) {
       context.handle(
@@ -2194,19 +2187,19 @@ class $EditionsTable extends Editions
       publisher: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}publisher'],
-      )!,
+      ),
       pageCount: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}page_count'],
-      )!,
+      ),
       language: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}language'],
-      )!,
+      ),
       coverPath: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}cover_path'],
-      )!,
+      ),
       format: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}format'],
@@ -2236,10 +2229,10 @@ class EditionRow extends DataClass implements Insertable<EditionRow> {
   final DateTime? deletedAt;
   final String workId;
   final String? isbn;
-  final String publisher;
-  final int pageCount;
-  final String language;
-  final String coverPath;
+  final String? publisher;
+  final int? pageCount;
+  final String? language;
+  final String? coverPath;
   final String format;
   const EditionRow({
     required this.id,
@@ -2248,10 +2241,10 @@ class EditionRow extends DataClass implements Insertable<EditionRow> {
     this.deletedAt,
     required this.workId,
     this.isbn,
-    required this.publisher,
-    required this.pageCount,
-    required this.language,
-    required this.coverPath,
+    this.publisher,
+    this.pageCount,
+    this.language,
+    this.coverPath,
     required this.format,
   });
   @override
@@ -2277,10 +2270,18 @@ class EditionRow extends DataClass implements Insertable<EditionRow> {
     if (!nullToAbsent || isbn != null) {
       map['isbn'] = Variable<String>(isbn);
     }
-    map['publisher'] = Variable<String>(publisher);
-    map['page_count'] = Variable<int>(pageCount);
-    map['language'] = Variable<String>(language);
-    map['cover_path'] = Variable<String>(coverPath);
+    if (!nullToAbsent || publisher != null) {
+      map['publisher'] = Variable<String>(publisher);
+    }
+    if (!nullToAbsent || pageCount != null) {
+      map['page_count'] = Variable<int>(pageCount);
+    }
+    if (!nullToAbsent || language != null) {
+      map['language'] = Variable<String>(language);
+    }
+    if (!nullToAbsent || coverPath != null) {
+      map['cover_path'] = Variable<String>(coverPath);
+    }
     map['format'] = Variable<String>(format);
     return map;
   }
@@ -2295,10 +2296,18 @@ class EditionRow extends DataClass implements Insertable<EditionRow> {
           : Value(deletedAt),
       workId: Value(workId),
       isbn: isbn == null && nullToAbsent ? const Value.absent() : Value(isbn),
-      publisher: Value(publisher),
-      pageCount: Value(pageCount),
-      language: Value(language),
-      coverPath: Value(coverPath),
+      publisher: publisher == null && nullToAbsent
+          ? const Value.absent()
+          : Value(publisher),
+      pageCount: pageCount == null && nullToAbsent
+          ? const Value.absent()
+          : Value(pageCount),
+      language: language == null && nullToAbsent
+          ? const Value.absent()
+          : Value(language),
+      coverPath: coverPath == null && nullToAbsent
+          ? const Value.absent()
+          : Value(coverPath),
       format: Value(format),
     );
   }
@@ -2315,10 +2324,10 @@ class EditionRow extends DataClass implements Insertable<EditionRow> {
       deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
       workId: serializer.fromJson<String>(json['workId']),
       isbn: serializer.fromJson<String?>(json['isbn']),
-      publisher: serializer.fromJson<String>(json['publisher']),
-      pageCount: serializer.fromJson<int>(json['pageCount']),
-      language: serializer.fromJson<String>(json['language']),
-      coverPath: serializer.fromJson<String>(json['coverPath']),
+      publisher: serializer.fromJson<String?>(json['publisher']),
+      pageCount: serializer.fromJson<int?>(json['pageCount']),
+      language: serializer.fromJson<String?>(json['language']),
+      coverPath: serializer.fromJson<String?>(json['coverPath']),
       format: serializer.fromJson<String>(json['format']),
     );
   }
@@ -2332,10 +2341,10 @@ class EditionRow extends DataClass implements Insertable<EditionRow> {
       'deletedAt': serializer.toJson<DateTime?>(deletedAt),
       'workId': serializer.toJson<String>(workId),
       'isbn': serializer.toJson<String?>(isbn),
-      'publisher': serializer.toJson<String>(publisher),
-      'pageCount': serializer.toJson<int>(pageCount),
-      'language': serializer.toJson<String>(language),
-      'coverPath': serializer.toJson<String>(coverPath),
+      'publisher': serializer.toJson<String?>(publisher),
+      'pageCount': serializer.toJson<int?>(pageCount),
+      'language': serializer.toJson<String?>(language),
+      'coverPath': serializer.toJson<String?>(coverPath),
       'format': serializer.toJson<String>(format),
     };
   }
@@ -2347,10 +2356,10 @@ class EditionRow extends DataClass implements Insertable<EditionRow> {
     Value<DateTime?> deletedAt = const Value.absent(),
     String? workId,
     Value<String?> isbn = const Value.absent(),
-    String? publisher,
-    int? pageCount,
-    String? language,
-    String? coverPath,
+    Value<String?> publisher = const Value.absent(),
+    Value<int?> pageCount = const Value.absent(),
+    Value<String?> language = const Value.absent(),
+    Value<String?> coverPath = const Value.absent(),
     String? format,
   }) => EditionRow(
     id: id ?? this.id,
@@ -2359,10 +2368,10 @@ class EditionRow extends DataClass implements Insertable<EditionRow> {
     deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
     workId: workId ?? this.workId,
     isbn: isbn.present ? isbn.value : this.isbn,
-    publisher: publisher ?? this.publisher,
-    pageCount: pageCount ?? this.pageCount,
-    language: language ?? this.language,
-    coverPath: coverPath ?? this.coverPath,
+    publisher: publisher.present ? publisher.value : this.publisher,
+    pageCount: pageCount.present ? pageCount.value : this.pageCount,
+    language: language.present ? language.value : this.language,
+    coverPath: coverPath.present ? coverPath.value : this.coverPath,
     format: format ?? this.format,
   );
   EditionRow copyWithCompanion(EditionsCompanion data) {
@@ -2437,10 +2446,10 @@ class EditionsCompanion extends UpdateCompanion<EditionRow> {
   final Value<DateTime?> deletedAt;
   final Value<String> workId;
   final Value<String?> isbn;
-  final Value<String> publisher;
-  final Value<int> pageCount;
-  final Value<String> language;
-  final Value<String> coverPath;
+  final Value<String?> publisher;
+  final Value<int?> pageCount;
+  final Value<String?> language;
+  final Value<String?> coverPath;
   final Value<String> format;
   final Value<int> rowid;
   const EditionsCompanion({
@@ -2464,17 +2473,13 @@ class EditionsCompanion extends UpdateCompanion<EditionRow> {
     this.deletedAt = const Value.absent(),
     required String workId,
     this.isbn = const Value.absent(),
-    required String publisher,
-    required int pageCount,
-    required String language,
-    required String coverPath,
+    this.publisher = const Value.absent(),
+    this.pageCount = const Value.absent(),
+    this.language = const Value.absent(),
+    this.coverPath = const Value.absent(),
     this.format = const Value.absent(),
     this.rowid = const Value.absent(),
-  }) : workId = Value(workId),
-       publisher = Value(publisher),
-       pageCount = Value(pageCount),
-       language = Value(language),
-       coverPath = Value(coverPath);
+  }) : workId = Value(workId);
   static Insertable<EditionRow> custom({
     Expression<String>? id,
     Expression<DateTime>? createdAt,
@@ -2512,10 +2517,10 @@ class EditionsCompanion extends UpdateCompanion<EditionRow> {
     Value<DateTime?>? deletedAt,
     Value<String>? workId,
     Value<String?>? isbn,
-    Value<String>? publisher,
-    Value<int>? pageCount,
-    Value<String>? language,
-    Value<String>? coverPath,
+    Value<String?>? publisher,
+    Value<int?>? pageCount,
+    Value<String?>? language,
+    Value<String?>? coverPath,
     Value<String>? format,
     Value<int>? rowid,
   }) {
@@ -2672,23 +2677,23 @@ class $CopiesTable extends Copies with TableInfo<$CopiesTable, CopyRow> {
         'NOT NULL CHECK (ownership IN (\'owned\', \'borrowed\'))',
   );
   @override
-  late final GeneratedColumnWithTypeConverter<DateTime, DateTime> purchaseDate =
-      GeneratedColumn<DateTime>(
-        'purchase_date',
-        aliasedName,
-        false,
-        type: DriftSqlType.dateTime,
-        requiredDuringInsert: true,
-      ).withConverter<DateTime>($CopiesTable.$converterpurchaseDate);
+  late final GeneratedColumnWithTypeConverter<DateTime?, DateTime>
+  purchaseDate = GeneratedColumn<DateTime>(
+    'purchase_date',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  ).withConverter<DateTime?>($CopiesTable.$converterpurchaseDaten);
   static const VerificationMeta _purchasePriceCentsMeta =
       const VerificationMeta('purchasePriceCents');
   @override
   late final GeneratedColumn<int> purchasePriceCents = GeneratedColumn<int>(
     'purchase_price_cents',
     aliasedName,
-    false,
+    true,
     type: DriftSqlType.int,
-    requiredDuringInsert: true,
+    requiredDuringInsert: false,
   );
   static const VerificationMeta _currencyMeta = const VerificationMeta(
     'currency',
@@ -2709,9 +2714,9 @@ class $CopiesTable extends Copies with TableInfo<$CopiesTable, CopyRow> {
   late final GeneratedColumn<String> purchasePlace = GeneratedColumn<String>(
     'purchase_place',
     aliasedName,
-    false,
+    true,
     type: DriftSqlType.string,
-    requiredDuringInsert: true,
+    requiredDuringInsert: false,
   );
   static const VerificationMeta _conditionMeta = const VerificationMeta(
     'condition',
@@ -2720,9 +2725,9 @@ class $CopiesTable extends Copies with TableInfo<$CopiesTable, CopyRow> {
   late final GeneratedColumn<String> condition = GeneratedColumn<String>(
     'condition',
     aliasedName,
-    false,
+    true,
     type: DriftSqlType.string,
-    requiredDuringInsert: true,
+    requiredDuringInsert: false,
   );
   @override
   List<GeneratedColumn> get $columns => [
@@ -2777,8 +2782,6 @@ class $CopiesTable extends Copies with TableInfo<$CopiesTable, CopyRow> {
           _purchasePriceCentsMeta,
         ),
       );
-    } else if (isInserting) {
-      context.missing(_purchasePriceCentsMeta);
     }
     if (data.containsKey('currency')) {
       context.handle(
@@ -2794,16 +2797,12 @@ class $CopiesTable extends Copies with TableInfo<$CopiesTable, CopyRow> {
           _purchasePlaceMeta,
         ),
       );
-    } else if (isInserting) {
-      context.missing(_purchasePlaceMeta);
     }
     if (data.containsKey('condition')) {
       context.handle(
         _conditionMeta,
         condition.isAcceptableOrUnknown(data['condition']!, _conditionMeta),
       );
-    } else if (isInserting) {
-      context.missing(_conditionMeta);
     }
     return context;
   }
@@ -2844,16 +2843,16 @@ class $CopiesTable extends Copies with TableInfo<$CopiesTable, CopyRow> {
         DriftSqlType.string,
         data['${effectivePrefix}ownership'],
       )!,
-      purchaseDate: $CopiesTable.$converterpurchaseDate.fromSql(
+      purchaseDate: $CopiesTable.$converterpurchaseDaten.fromSql(
         attachedDatabase.typeMapping.read(
           DriftSqlType.dateTime,
           data['${effectivePrefix}purchase_date'],
-        )!,
+        ),
       ),
       purchasePriceCents: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}purchase_price_cents'],
-      )!,
+      ),
       currency: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}currency'],
@@ -2861,11 +2860,11 @@ class $CopiesTable extends Copies with TableInfo<$CopiesTable, CopyRow> {
       purchasePlace: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}purchase_place'],
-      )!,
+      ),
       condition: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}condition'],
-      )!,
+      ),
     );
   }
 
@@ -2884,6 +2883,8 @@ class $CopiesTable extends Copies with TableInfo<$CopiesTable, CopyRow> {
       NullAwareTypeConverter.wrap($converterdeletedAt);
   static TypeConverter<DateTime, DateTime> $converterpurchaseDate =
       const UtcDateTimeConverter();
+  static TypeConverter<DateTime?, DateTime?> $converterpurchaseDaten =
+      NullAwareTypeConverter.wrap($converterpurchaseDate);
 }
 
 class CopyRow extends DataClass implements Insertable<CopyRow> {
@@ -2893,11 +2894,11 @@ class CopyRow extends DataClass implements Insertable<CopyRow> {
   final DateTime? deletedAt;
   final String editionId;
   final String ownership;
-  final DateTime purchaseDate;
-  final int purchasePriceCents;
+  final DateTime? purchaseDate;
+  final int? purchasePriceCents;
   final String currency;
-  final String purchasePlace;
-  final String condition;
+  final String? purchasePlace;
+  final String? condition;
   const CopyRow({
     required this.id,
     required this.createdAt,
@@ -2905,11 +2906,11 @@ class CopyRow extends DataClass implements Insertable<CopyRow> {
     this.deletedAt,
     required this.editionId,
     required this.ownership,
-    required this.purchaseDate,
-    required this.purchasePriceCents,
+    this.purchaseDate,
+    this.purchasePriceCents,
     required this.currency,
-    required this.purchasePlace,
-    required this.condition,
+    this.purchasePlace,
+    this.condition,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -2932,15 +2933,21 @@ class CopyRow extends DataClass implements Insertable<CopyRow> {
     }
     map['edition_id'] = Variable<String>(editionId);
     map['ownership'] = Variable<String>(ownership);
-    {
+    if (!nullToAbsent || purchaseDate != null) {
       map['purchase_date'] = Variable<DateTime>(
-        $CopiesTable.$converterpurchaseDate.toSql(purchaseDate),
+        $CopiesTable.$converterpurchaseDaten.toSql(purchaseDate),
       );
     }
-    map['purchase_price_cents'] = Variable<int>(purchasePriceCents);
+    if (!nullToAbsent || purchasePriceCents != null) {
+      map['purchase_price_cents'] = Variable<int>(purchasePriceCents);
+    }
     map['currency'] = Variable<String>(currency);
-    map['purchase_place'] = Variable<String>(purchasePlace);
-    map['condition'] = Variable<String>(condition);
+    if (!nullToAbsent || purchasePlace != null) {
+      map['purchase_place'] = Variable<String>(purchasePlace);
+    }
+    if (!nullToAbsent || condition != null) {
+      map['condition'] = Variable<String>(condition);
+    }
     return map;
   }
 
@@ -2954,11 +2961,19 @@ class CopyRow extends DataClass implements Insertable<CopyRow> {
           : Value(deletedAt),
       editionId: Value(editionId),
       ownership: Value(ownership),
-      purchaseDate: Value(purchaseDate),
-      purchasePriceCents: Value(purchasePriceCents),
+      purchaseDate: purchaseDate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(purchaseDate),
+      purchasePriceCents: purchasePriceCents == null && nullToAbsent
+          ? const Value.absent()
+          : Value(purchasePriceCents),
       currency: Value(currency),
-      purchasePlace: Value(purchasePlace),
-      condition: Value(condition),
+      purchasePlace: purchasePlace == null && nullToAbsent
+          ? const Value.absent()
+          : Value(purchasePlace),
+      condition: condition == null && nullToAbsent
+          ? const Value.absent()
+          : Value(condition),
     );
   }
 
@@ -2974,11 +2989,11 @@ class CopyRow extends DataClass implements Insertable<CopyRow> {
       deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
       editionId: serializer.fromJson<String>(json['editionId']),
       ownership: serializer.fromJson<String>(json['ownership']),
-      purchaseDate: serializer.fromJson<DateTime>(json['purchaseDate']),
-      purchasePriceCents: serializer.fromJson<int>(json['purchasePriceCents']),
+      purchaseDate: serializer.fromJson<DateTime?>(json['purchaseDate']),
+      purchasePriceCents: serializer.fromJson<int?>(json['purchasePriceCents']),
       currency: serializer.fromJson<String>(json['currency']),
-      purchasePlace: serializer.fromJson<String>(json['purchasePlace']),
-      condition: serializer.fromJson<String>(json['condition']),
+      purchasePlace: serializer.fromJson<String?>(json['purchasePlace']),
+      condition: serializer.fromJson<String?>(json['condition']),
     );
   }
   @override
@@ -2991,11 +3006,11 @@ class CopyRow extends DataClass implements Insertable<CopyRow> {
       'deletedAt': serializer.toJson<DateTime?>(deletedAt),
       'editionId': serializer.toJson<String>(editionId),
       'ownership': serializer.toJson<String>(ownership),
-      'purchaseDate': serializer.toJson<DateTime>(purchaseDate),
-      'purchasePriceCents': serializer.toJson<int>(purchasePriceCents),
+      'purchaseDate': serializer.toJson<DateTime?>(purchaseDate),
+      'purchasePriceCents': serializer.toJson<int?>(purchasePriceCents),
       'currency': serializer.toJson<String>(currency),
-      'purchasePlace': serializer.toJson<String>(purchasePlace),
-      'condition': serializer.toJson<String>(condition),
+      'purchasePlace': serializer.toJson<String?>(purchasePlace),
+      'condition': serializer.toJson<String?>(condition),
     };
   }
 
@@ -3006,11 +3021,11 @@ class CopyRow extends DataClass implements Insertable<CopyRow> {
     Value<DateTime?> deletedAt = const Value.absent(),
     String? editionId,
     String? ownership,
-    DateTime? purchaseDate,
-    int? purchasePriceCents,
+    Value<DateTime?> purchaseDate = const Value.absent(),
+    Value<int?> purchasePriceCents = const Value.absent(),
     String? currency,
-    String? purchasePlace,
-    String? condition,
+    Value<String?> purchasePlace = const Value.absent(),
+    Value<String?> condition = const Value.absent(),
   }) => CopyRow(
     id: id ?? this.id,
     createdAt: createdAt ?? this.createdAt,
@@ -3018,11 +3033,15 @@ class CopyRow extends DataClass implements Insertable<CopyRow> {
     deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
     editionId: editionId ?? this.editionId,
     ownership: ownership ?? this.ownership,
-    purchaseDate: purchaseDate ?? this.purchaseDate,
-    purchasePriceCents: purchasePriceCents ?? this.purchasePriceCents,
+    purchaseDate: purchaseDate.present ? purchaseDate.value : this.purchaseDate,
+    purchasePriceCents: purchasePriceCents.present
+        ? purchasePriceCents.value
+        : this.purchasePriceCents,
     currency: currency ?? this.currency,
-    purchasePlace: purchasePlace ?? this.purchasePlace,
-    condition: condition ?? this.condition,
+    purchasePlace: purchasePlace.present
+        ? purchasePlace.value
+        : this.purchasePlace,
+    condition: condition.present ? condition.value : this.condition,
   );
   CopyRow copyWithCompanion(CopiesCompanion data) {
     return CopyRow(
@@ -3102,11 +3121,11 @@ class CopiesCompanion extends UpdateCompanion<CopyRow> {
   final Value<DateTime?> deletedAt;
   final Value<String> editionId;
   final Value<String> ownership;
-  final Value<DateTime> purchaseDate;
-  final Value<int> purchasePriceCents;
+  final Value<DateTime?> purchaseDate;
+  final Value<int?> purchasePriceCents;
   final Value<String> currency;
-  final Value<String> purchasePlace;
-  final Value<String> condition;
+  final Value<String?> purchasePlace;
+  final Value<String?> condition;
   final Value<int> rowid;
   const CopiesCompanion({
     this.id = const Value.absent(),
@@ -3129,18 +3148,14 @@ class CopiesCompanion extends UpdateCompanion<CopyRow> {
     this.deletedAt = const Value.absent(),
     required String editionId,
     required String ownership,
-    required DateTime purchaseDate,
-    required int purchasePriceCents,
+    this.purchaseDate = const Value.absent(),
+    this.purchasePriceCents = const Value.absent(),
     this.currency = const Value.absent(),
-    required String purchasePlace,
-    required String condition,
+    this.purchasePlace = const Value.absent(),
+    this.condition = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : editionId = Value(editionId),
-       ownership = Value(ownership),
-       purchaseDate = Value(purchaseDate),
-       purchasePriceCents = Value(purchasePriceCents),
-       purchasePlace = Value(purchasePlace),
-       condition = Value(condition);
+       ownership = Value(ownership);
   static Insertable<CopyRow> custom({
     Expression<String>? id,
     Expression<DateTime>? createdAt,
@@ -3179,11 +3194,11 @@ class CopiesCompanion extends UpdateCompanion<CopyRow> {
     Value<DateTime?>? deletedAt,
     Value<String>? editionId,
     Value<String>? ownership,
-    Value<DateTime>? purchaseDate,
-    Value<int>? purchasePriceCents,
+    Value<DateTime?>? purchaseDate,
+    Value<int?>? purchasePriceCents,
     Value<String>? currency,
-    Value<String>? purchasePlace,
-    Value<String>? condition,
+    Value<String?>? purchasePlace,
+    Value<String?>? condition,
     Value<int>? rowid,
   }) {
     return CopiesCompanion(
@@ -3231,7 +3246,7 @@ class CopiesCompanion extends UpdateCompanion<CopyRow> {
     }
     if (purchaseDate.present) {
       map['purchase_date'] = Variable<DateTime>(
-        $CopiesTable.$converterpurchaseDate.toSql(purchaseDate.value),
+        $CopiesTable.$converterpurchaseDaten.toSql(purchaseDate.value),
       );
     }
     if (purchasePriceCents.present) {
@@ -6959,7 +6974,7 @@ typedef $$WorksTableCreateCompanionBuilder =
       Value<DateTime> updatedAt,
       Value<DateTime?> deletedAt,
       required String title,
-      required String summary,
+      Value<String?> summary,
       Value<int> rowid,
     });
 typedef $$WorksTableUpdateCompanionBuilder =
@@ -6969,7 +6984,7 @@ typedef $$WorksTableUpdateCompanionBuilder =
       Value<DateTime> updatedAt,
       Value<DateTime?> deletedAt,
       Value<String> title,
-      Value<String> summary,
+      Value<String?> summary,
       Value<int> rowid,
     });
 
@@ -7116,7 +7131,7 @@ class $$WorksTableTableManager
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<DateTime?> deletedAt = const Value.absent(),
                 Value<String> title = const Value.absent(),
-                Value<String> summary = const Value.absent(),
+                Value<String?> summary = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => WorksCompanion(
                 id: id,
@@ -7134,7 +7149,7 @@ class $$WorksTableTableManager
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<DateTime?> deletedAt = const Value.absent(),
                 required String title,
-                required String summary,
+                Value<String?> summary = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => WorksCompanion.insert(
                 id: id,
@@ -7816,10 +7831,10 @@ typedef $$EditionsTableCreateCompanionBuilder =
       Value<DateTime?> deletedAt,
       required String workId,
       Value<String?> isbn,
-      required String publisher,
-      required int pageCount,
-      required String language,
-      required String coverPath,
+      Value<String?> publisher,
+      Value<int?> pageCount,
+      Value<String?> language,
+      Value<String?> coverPath,
       Value<String> format,
       Value<int> rowid,
     });
@@ -7831,10 +7846,10 @@ typedef $$EditionsTableUpdateCompanionBuilder =
       Value<DateTime?> deletedAt,
       Value<String> workId,
       Value<String?> isbn,
-      Value<String> publisher,
-      Value<int> pageCount,
-      Value<String> language,
-      Value<String> coverPath,
+      Value<String?> publisher,
+      Value<int?> pageCount,
+      Value<String?> language,
+      Value<String?> coverPath,
       Value<String> format,
       Value<int> rowid,
     });
@@ -8052,10 +8067,10 @@ class $$EditionsTableTableManager
                 Value<DateTime?> deletedAt = const Value.absent(),
                 Value<String> workId = const Value.absent(),
                 Value<String?> isbn = const Value.absent(),
-                Value<String> publisher = const Value.absent(),
-                Value<int> pageCount = const Value.absent(),
-                Value<String> language = const Value.absent(),
-                Value<String> coverPath = const Value.absent(),
+                Value<String?> publisher = const Value.absent(),
+                Value<int?> pageCount = const Value.absent(),
+                Value<String?> language = const Value.absent(),
+                Value<String?> coverPath = const Value.absent(),
                 Value<String> format = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => EditionsCompanion(
@@ -8080,10 +8095,10 @@ class $$EditionsTableTableManager
                 Value<DateTime?> deletedAt = const Value.absent(),
                 required String workId,
                 Value<String?> isbn = const Value.absent(),
-                required String publisher,
-                required int pageCount,
-                required String language,
-                required String coverPath,
+                Value<String?> publisher = const Value.absent(),
+                Value<int?> pageCount = const Value.absent(),
+                Value<String?> language = const Value.absent(),
+                Value<String?> coverPath = const Value.absent(),
                 Value<String> format = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => EditionsCompanion.insert(
@@ -8130,11 +8145,11 @@ typedef $$CopiesTableCreateCompanionBuilder =
       Value<DateTime?> deletedAt,
       required String editionId,
       required String ownership,
-      required DateTime purchaseDate,
-      required int purchasePriceCents,
+      Value<DateTime?> purchaseDate,
+      Value<int?> purchasePriceCents,
       Value<String> currency,
-      required String purchasePlace,
-      required String condition,
+      Value<String?> purchasePlace,
+      Value<String?> condition,
       Value<int> rowid,
     });
 typedef $$CopiesTableUpdateCompanionBuilder =
@@ -8145,11 +8160,11 @@ typedef $$CopiesTableUpdateCompanionBuilder =
       Value<DateTime?> deletedAt,
       Value<String> editionId,
       Value<String> ownership,
-      Value<DateTime> purchaseDate,
-      Value<int> purchasePriceCents,
+      Value<DateTime?> purchaseDate,
+      Value<int?> purchasePriceCents,
       Value<String> currency,
-      Value<String> purchasePlace,
-      Value<String> condition,
+      Value<String?> purchasePlace,
+      Value<String?> condition,
       Value<int> rowid,
     });
 
@@ -8195,7 +8210,7 @@ class $$CopiesTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnWithTypeConverterFilters<DateTime, DateTime, DateTime>
+  ColumnWithTypeConverterFilters<DateTime?, DateTime, DateTime>
   get purchaseDate => $composableBuilder(
     column: $table.purchaseDate,
     builder: (column) => ColumnWithTypeConverterFilters(column),
@@ -8314,7 +8329,7 @@ class $$CopiesTableAnnotationComposer
   GeneratedColumn<String> get ownership =>
       $composableBuilder(column: $table.ownership, builder: (column) => column);
 
-  GeneratedColumnWithTypeConverter<DateTime, DateTime> get purchaseDate =>
+  GeneratedColumnWithTypeConverter<DateTime?, DateTime> get purchaseDate =>
       $composableBuilder(
         column: $table.purchaseDate,
         builder: (column) => column,
@@ -8371,11 +8386,11 @@ class $$CopiesTableTableManager
                 Value<DateTime?> deletedAt = const Value.absent(),
                 Value<String> editionId = const Value.absent(),
                 Value<String> ownership = const Value.absent(),
-                Value<DateTime> purchaseDate = const Value.absent(),
-                Value<int> purchasePriceCents = const Value.absent(),
+                Value<DateTime?> purchaseDate = const Value.absent(),
+                Value<int?> purchasePriceCents = const Value.absent(),
                 Value<String> currency = const Value.absent(),
-                Value<String> purchasePlace = const Value.absent(),
-                Value<String> condition = const Value.absent(),
+                Value<String?> purchasePlace = const Value.absent(),
+                Value<String?> condition = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => CopiesCompanion(
                 id: id,
@@ -8399,11 +8414,11 @@ class $$CopiesTableTableManager
                 Value<DateTime?> deletedAt = const Value.absent(),
                 required String editionId,
                 required String ownership,
-                required DateTime purchaseDate,
-                required int purchasePriceCents,
+                Value<DateTime?> purchaseDate = const Value.absent(),
+                Value<int?> purchasePriceCents = const Value.absent(),
                 Value<String> currency = const Value.absent(),
-                required String purchasePlace,
-                required String condition,
+                Value<String?> purchasePlace = const Value.absent(),
+                Value<String?> condition = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => CopiesCompanion.insert(
                 id: id,

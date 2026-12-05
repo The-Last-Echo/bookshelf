@@ -99,11 +99,21 @@ void main() {
 
     expect(find.text('Le livre du test'), findsOneWidget);
     expect(await database.select(database.works).get(), hasLength(1));
+    expect(await database.select(database.editions).get(), hasLength(1));
     expect(await database.select(database.copies).get(), hasLength(1));
-    expect(
-      (await database.select(database.copies).get()).single.ownership,
-      'owned',
-    );
+    final work = await database.select(database.works).getSingle();
+    final edition = await database.select(database.editions).getSingle();
+    final copy = await database.select(database.copies).getSingle();
+    expect(work.summary, isNull);
+    expect(edition.publisher, isNull);
+    expect(edition.pageCount, isNull);
+    expect(edition.language, isNull);
+    expect(edition.coverPath, isNull);
+    expect(copy.purchaseDate, isNull);
+    expect(copy.purchasePriceCents, isNull);
+    expect(copy.purchasePlace, isNull);
+    expect(copy.condition, isNull);
+    expect(copy.ownership, 'owned');
   });
 
   bookshelfWidgetTest('invalid ISBN shows a clear validation message', (

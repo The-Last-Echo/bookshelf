@@ -6,5 +6,5 @@ part of '../app_database.dart';
 class Works extends CommonTable {
   TextColumn get title => text()();
 
-  TextColumn get summary => text()();
+  TextColumn get summary => text().nullable()();
 }

@@ -7,7 +7,7 @@ abstract interface class WorkRepository {
     required String title,
     required List<String> authors,
     required List<String> genres,
-    required String summary,
+    required String? summary,
     EditionDraft? edition,
     CopyDraft? copy,
   });

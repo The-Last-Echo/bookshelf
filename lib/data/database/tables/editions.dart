@@ -8,13 +8,13 @@ class Editions extends CommonTable {
 
   TextColumn get isbn => text().nullable()();
 
-  TextColumn get publisher => text()();
+  TextColumn get publisher => text().nullable()();
 
-  IntColumn get pageCount => integer()();
+  IntColumn get pageCount => integer().nullable()();
 
-  TextColumn get language => text()();
+  TextColumn get language => text().nullable()();
 
-  TextColumn get coverPath => text()();
+  TextColumn get coverPath => text().nullable()();
 
   TextColumn get format => text().withDefault(const Constant('paper'))();
 

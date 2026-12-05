@@ -156,27 +156,25 @@ class _AddBookScreenState extends ConsumerState<AddBookScreen> {
       }
 
       final priceText = _priceController.text.trim();
-      final price = priceText.isEmpty ? 0 : parsePriceToCents(priceText);
+      final price = priceText.isEmpty ? null : parsePriceToCents(priceText);
       await ref
           .read(workRepositoryProvider)
           .createWork(
             title: _titleController.text,
             authors: _authors,
             genres: _genres,
-            summary: _summaryController.text.trim(),
+            summary: _summaryController.text,
             edition: EditionDraft(
               isbn: isbn,
-              publisher: _publisherController.text.trim(),
-              pageCount: int.tryParse(_pageCountController.text.trim()) ?? 0,
-              language: _languageController.text.trim(),
-              coverPath: '',
+              publisher: _publisherController.text,
+              pageCount: int.tryParse(_pageCountController.text.trim()),
+              language: _languageController.text,
             ),
             copy: CopyDraft(
               ownership: 'owned',
-              purchaseDate: _purchaseDate ?? DateTime.now().toUtc(),
+              purchaseDate: _purchaseDate,
               purchasePriceCents: price,
-              purchasePlace: _purchasePlaceController.text.trim(),
-              condition: 'unknown',
+              purchasePlace: _purchasePlaceController.text,
             ),
           );
       if (mounted) {

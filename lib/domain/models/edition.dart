@@ -1,18 +1,18 @@
 class EditionDraft {
   const EditionDraft({
     this.isbn,
-    required this.publisher,
-    required this.pageCount,
-    required this.language,
-    required this.coverPath,
+    this.publisher,
+    this.pageCount,
+    this.language,
+    this.coverPath,
     this.format = 'paper',
   });
 
   final String? isbn;
-  final String publisher;
-  final int pageCount;
-  final String language;
-  final String coverPath;
+  final String? publisher;
+  final int? pageCount;
+  final String? language;
+  final String? coverPath;
   final String format;
 }
 
@@ -34,10 +34,10 @@ class Edition {
   final String id;
   final String workId;
   final String? isbn;
-  final String publisher;
-  final int pageCount;
-  final String language;
-  final String coverPath;
+  final String? publisher;
+  final int? pageCount;
+  final String? language;
+  final String? coverPath;
   final String format;
   final DateTime createdAt;
   final DateTime updatedAt;

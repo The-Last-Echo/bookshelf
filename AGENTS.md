@@ -16,6 +16,8 @@
 - `lib/domain` n'importe ni Flutter ni Drift.
 - Toute modification du schéma exige une migration Drift et un nouvel export
   dans `drift_schemas/`.
+- Les fichiers de `test/data/database/generated_migrations/` sont générés ;
+  toute modification à la main doit être documentée dans l'ADR de la migration.
 
 ## Dépendances autorisées
 

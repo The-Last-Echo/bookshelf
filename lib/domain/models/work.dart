@@ -16,7 +16,7 @@ class Work {
 
   final String id;
   final String title;
-  final String summary;
+  final String? summary;
   final List<Author> authors;
   final List<Genre> genres;
   final DateTime createdAt;

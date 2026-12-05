@@ -17,7 +17,10 @@ void main() {
     final work = await database
         .into(database.works)
         .insertReturning(
-          WorksCompanion.insert(title: 'Example', summary: 'A summary'),
+          WorksCompanion.insert(
+            title: 'Example',
+            summary: const Value('A summary'),
+          ),
         );
     expect(
       RegExp(
@@ -32,10 +35,10 @@ void main() {
         .insertReturning(
           EditionsCompanion.insert(
             workId: work.id,
-            publisher: 'Publisher',
-            pageCount: 240,
-            language: 'fr',
-            coverPath: 'covers/example.jpg',
+            publisher: const Value('Publisher'),
+            pageCount: const Value(240),
+            language: const Value('fr'),
+            coverPath: const Value('covers/example.jpg'),
           ),
         );
     final copy = await database
@@ -44,10 +47,10 @@ void main() {
           CopiesCompanion.insert(
             editionId: edition.id,
             ownership: 'owned',
-            purchaseDate: DateTime.utc(2026, 1, 1),
-            purchasePriceCents: 1590,
-            purchasePlace: 'Bookshop',
-            condition: 'new',
+            purchaseDate: Value(DateTime.utc(2026, 1, 1)),
+            purchasePriceCents: const Value(1590),
+            purchasePlace: const Value('Bookshop'),
+            condition: const Value('new'),
           ),
         );
     final reading = await database
@@ -83,7 +86,10 @@ void main() {
     final work = await database
         .into(database.works)
         .insertReturning(
-          WorksCompanion.insert(title: 'Example', summary: 'A summary'),
+          WorksCompanion.insert(
+            title: 'Example',
+            summary: const Value('A summary'),
+          ),
         );
 
     for (final rating in [0, 11]) {

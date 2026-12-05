@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:bookshelf/data/database/app_database.dart';
 import 'package:bookshelf/data/repositories/drift_work_repository.dart';
+import 'package:bookshelf/domain/models/copy.dart';
 import 'package:bookshelf/domain/models/edition.dart';
 import 'package:bookshelf/domain/models/work.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -35,6 +36,40 @@ void main() {
 
     expect(await database.select(database.authors).get(), hasLength(1));
     expect(await database.select(database.genres).get(), hasLength(1));
+  });
+
+  test('stores blank optional fields as null', () async {
+    final work = await repository.createWork(
+      title: 'Title only',
+      authors: [],
+      genres: [],
+      summary: '  ',
+      edition: const EditionDraft(
+        publisher: '  ',
+        pageCount: 0,
+        language: '',
+        coverPath: ' ',
+      ),
+      copy: const CopyDraft(
+        ownership: 'owned',
+        purchasePlace: ' ',
+        condition: '',
+      ),
+    );
+
+    final storedWork = await database.select(database.works).getSingle();
+    final edition = await database.select(database.editions).getSingle();
+    final copy = await database.select(database.copies).getSingle();
+    expect(work.summary, isNull);
+    expect(storedWork.summary, isNull);
+    expect(edition.publisher, isNull);
+    expect(edition.pageCount, isNull);
+    expect(edition.language, isNull);
+    expect(edition.coverPath, isNull);
+    expect(copy.purchaseDate, isNull);
+    expect(copy.purchasePriceCents, isNull);
+    expect(copy.purchasePlace, isNull);
+    expect(copy.condition, isNull);
   });
 
   test('rolls back all rows when edition ID generation fails', () async {

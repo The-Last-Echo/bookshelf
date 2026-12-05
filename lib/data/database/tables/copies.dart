@@ -10,15 +10,15 @@ class Copies extends CommonTable {
   )();
 
   DateTimeColumn get purchaseDate =>
-      dateTime().map(const UtcDateTimeConverter())();
+      dateTime().map(const UtcDateTimeConverter()).nullable()();
 
-  IntColumn get purchasePriceCents => integer()();
+  IntColumn get purchasePriceCents => integer().nullable()();
 
   TextColumn get currency => text().withDefault(const Constant('EUR'))();
 
-  TextColumn get purchasePlace => text()();
+  TextColumn get purchasePlace => text().nullable()();
 
-  TextColumn get condition => text()();
+  TextColumn get condition => text().nullable()();
 
   @override
   List<String> get customConstraints => [

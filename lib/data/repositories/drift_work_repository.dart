@@ -27,7 +27,7 @@ class DriftWorkRepository implements WorkRepository {
     required String title,
     required List<String> authors,
     required List<String> genres,
-    required String summary,
+    required String? summary,
     EditionDraft? edition,
     CopyDraft? copy,
   }) async {
@@ -37,6 +37,7 @@ class DriftWorkRepository implements WorkRepository {
     }
 
     final normalizedIsbn = _normalizeOptionalIsbn(edition?.isbn);
+    final storedSummary = _optionalText(summary);
     return _database.transaction(() async {
       final now = _now();
       final workId = _idGenerator();
@@ -46,7 +47,7 @@ class DriftWorkRepository implements WorkRepository {
             WorksCompanion.insert(
               id: Value(workId),
               title: storedTitle,
-              summary: summary,
+              summary: Value(storedSummary),
               createdAt: Value(now),
               updatedAt: Value(now),
             ),
@@ -103,10 +104,12 @@ class DriftWorkRepository implements WorkRepository {
                 id: Value(editionId),
                 workId: workId,
                 isbn: Value(normalizedIsbn),
-                publisher: edition.publisher,
-                pageCount: edition.pageCount,
-                language: edition.language,
-                coverPath: edition.coverPath,
+                publisher: Value(_optionalText(edition.publisher)),
+                pageCount: Value(
+                  edition.pageCount == 0 ? null : edition.pageCount,
+                ),
+                language: Value(_optionalText(edition.language)),
+                coverPath: Value(_optionalText(edition.coverPath)),
                 format: Value(edition.format),
                 createdAt: Value(now),
                 updatedAt: Value(now),
@@ -121,11 +124,11 @@ class DriftWorkRepository implements WorkRepository {
                   id: Value(_idGenerator()),
                   editionId: editionId,
                   ownership: copy.ownership,
-                  purchaseDate: copy.purchaseDate,
-                  purchasePriceCents: copy.purchasePriceCents,
+                  purchaseDate: Value(copy.purchaseDate),
+                  purchasePriceCents: Value(copy.purchasePriceCents),
                   currency: Value(copy.currency),
-                  purchasePlace: copy.purchasePlace,
-                  condition: copy.condition,
+                  purchasePlace: Value(_optionalText(copy.purchasePlace)),
+                  condition: Value(_optionalText(copy.condition)),
                   createdAt: Value(now),
                   updatedAt: Value(now),
                 ),
@@ -136,7 +139,7 @@ class DriftWorkRepository implements WorkRepository {
       return Work(
         id: workId,
         title: storedTitle,
-        summary: summary,
+        summary: storedSummary,
         authors: workAuthors,
         genres: workGenres,
         createdAt: now,
@@ -199,6 +202,7 @@ class DriftWorkRepository implements WorkRepository {
   @override
   Future<Work> updateWork(Work work) async {
     final storedTitle = _validatedTitle(work.title);
+    final storedSummary = _optionalText(work.summary);
     return _database.transaction(() async {
       final now = _now();
       final existing =
@@ -215,7 +219,7 @@ class DriftWorkRepository implements WorkRepository {
       )..where((row) => row.id.equals(work.id))).write(
         WorksCompanion(
           title: Value(storedTitle),
-          summary: Value(work.summary),
+          summary: Value(storedSummary),
           updatedAt: Value(now),
         ),
       );
@@ -276,7 +280,7 @@ class DriftWorkRepository implements WorkRepository {
       return Work(
         id: work.id,
         title: storedTitle,
-        summary: work.summary,
+        summary: storedSummary,
         authors: updatedAuthors,
         genres: updatedGenres,
         createdAt: existing.createdAt,
@@ -435,5 +439,10 @@ class DriftWorkRepository implements WorkRepository {
       return null;
     }
     return normalizeIsbn(isbn);
+  }
+
+  String? _optionalText(String? value) {
+    final trimmed = value?.trim();
+    return trimmed == null || trimmed.isEmpty ? null : trimmed;
   }
 }
