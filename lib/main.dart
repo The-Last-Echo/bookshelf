@@ -1,14 +1,24 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
+import 'core/strings.dart';
+import 'features/add_book/add_book_screen.dart';
+import 'features/library/library_screen.dart';
+
 void main() {
-  runApp(const BookshelfApp());
+  runApp(const ProviderScope(child: BookshelfApp()));
 }
 
-class BookshelfApp extends StatelessWidget {
+class BookshelfApp extends StatefulWidget {
   const BookshelfApp({super.key});
 
-  static final GoRouter _router = GoRouter(
+  @override
+  State<BookshelfApp> createState() => _BookshelfAppState();
+}
+
+class _BookshelfAppState extends State<BookshelfApp> {
+  late final GoRouter _router = GoRouter(
     initialLocation: '/library',
     routes: [
       StatefulShellRoute.indexedStack(
@@ -20,15 +30,15 @@ class BookshelfApp extends StatelessWidget {
             destinations: const [
               NavigationDestination(
                 icon: Icon(Icons.book_outlined),
-                label: 'Bibliothèque',
+                label: Strings.library,
               ),
               NavigationDestination(
                 icon: Icon(Icons.bar_chart),
-                label: 'Statistiques',
+                label: Strings.statistics,
               ),
               NavigationDestination(
                 icon: Icon(Icons.settings_outlined),
-                label: 'Réglages',
+                label: Strings.settings,
               ),
             ],
           ),
@@ -38,8 +48,13 @@ class BookshelfApp extends StatelessWidget {
             routes: [
               GoRoute(
                 path: '/library',
-                builder: (context, state) =>
-                    const _EmptyPage(title: 'Bibliothèque'),
+                builder: (context, state) => const LibraryScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'add',
+                    builder: (context, state) => const AddBookScreen(),
+                  ),
+                ],
               ),
             ],
           ),
@@ -48,7 +63,7 @@ class BookshelfApp extends StatelessWidget {
               GoRoute(
                 path: '/statistics',
                 builder: (context, state) =>
-                    const _EmptyPage(title: 'Statistiques'),
+                    const _EmptyPage(title: Strings.statistics),
               ),
             ],
           ),
@@ -57,7 +72,7 @@ class BookshelfApp extends StatelessWidget {
               GoRoute(
                 path: '/settings',
                 builder: (context, state) =>
-                    const _EmptyPage(title: 'Réglages'),
+                    const _EmptyPage(title: Strings.settings),
               ),
             ],
           ),
@@ -67,9 +82,15 @@ class BookshelfApp extends StatelessWidget {
   );
 
   @override
+  void dispose() {
+    _router.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return MaterialApp.router(
-      title: 'Bookshelf',
+      title: Strings.appTitle,
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(
           seedColor: Colors.brown,

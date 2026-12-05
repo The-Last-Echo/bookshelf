@@ -8,7 +8,7 @@ import '../../domain/models/edition.dart';
 import '../../domain/models/genre.dart';
 import '../../domain/models/work.dart';
 import '../../domain/repositories/work_repository.dart';
-import '../database/app_database.dart' as db;
+import '../database/app_database.dart';
 
 class DriftWorkRepository implements WorkRepository {
   DriftWorkRepository(
@@ -18,7 +18,7 @@ class DriftWorkRepository implements WorkRepository {
   }) : _idGenerator = idGenerator ?? const Uuid().v4,
        _clock = clock ?? DateTime.now;
 
-  final db.AppDatabase _database;
+  final AppDatabase _database;
   final String Function() _idGenerator;
   final DateTime Function() _clock;
 
@@ -43,7 +43,7 @@ class DriftWorkRepository implements WorkRepository {
       await _database
           .into(_database.works)
           .insert(
-            db.WorksCompanion.insert(
+            WorksCompanion.insert(
               id: Value(workId),
               title: storedTitle,
               summary: summary,
@@ -63,7 +63,7 @@ class DriftWorkRepository implements WorkRepository {
         await _database
             .into(_database.workAuthors)
             .insert(
-              db.WorkAuthorsCompanion.insert(
+              WorkAuthorsCompanion.insert(
                 id: Value(_idGenerator()),
                 workId: workId,
                 authorId: author.id,
@@ -84,7 +84,7 @@ class DriftWorkRepository implements WorkRepository {
         await _database
             .into(_database.workGenres)
             .insert(
-              db.WorkGenresCompanion.insert(
+              WorkGenresCompanion.insert(
                 id: Value(_idGenerator()),
                 workId: workId,
                 genreId: genre.id,
@@ -99,7 +99,7 @@ class DriftWorkRepository implements WorkRepository {
         await _database
             .into(_database.editions)
             .insert(
-              db.EditionsCompanion.insert(
+              EditionsCompanion.insert(
                 id: Value(editionId),
                 workId: workId,
                 isbn: Value(normalizedIsbn),
@@ -117,7 +117,7 @@ class DriftWorkRepository implements WorkRepository {
           await _database
               .into(_database.copies)
               .insert(
-                db.CopiesCompanion.insert(
+                CopiesCompanion.insert(
                   id: Value(_idGenerator()),
                   editionId: editionId,
                   ownership: copy.ownership,
@@ -213,7 +213,7 @@ class DriftWorkRepository implements WorkRepository {
       await (_database.update(
         _database.works,
       )..where((row) => row.id.equals(work.id))).write(
-        db.WorksCompanion(
+        WorksCompanion(
           title: Value(storedTitle),
           summary: Value(work.summary),
           updatedAt: Value(now),
@@ -223,12 +223,12 @@ class DriftWorkRepository implements WorkRepository {
       await (_database.update(
         _database.workAuthors,
       )..where((row) => row.workId.equals(work.id))).write(
-        db.WorkAuthorsCompanion(deletedAt: Value(now), updatedAt: Value(now)),
+        WorkAuthorsCompanion(deletedAt: Value(now), updatedAt: Value(now)),
       );
       await (_database.update(
         _database.workGenres,
       )..where((row) => row.workId.equals(work.id))).write(
-        db.WorkGenresCompanion(deletedAt: Value(now), updatedAt: Value(now)),
+        WorkGenresCompanion(deletedAt: Value(now), updatedAt: Value(now)),
       );
 
       final updatedAuthors = <Author>[];
@@ -242,7 +242,7 @@ class DriftWorkRepository implements WorkRepository {
         await _database
             .into(_database.workAuthors)
             .insert(
-              db.WorkAuthorsCompanion.insert(
+              WorkAuthorsCompanion.insert(
                 id: Value(_idGenerator()),
                 workId: work.id,
                 authorId: author.id,
@@ -263,7 +263,7 @@ class DriftWorkRepository implements WorkRepository {
         await _database
             .into(_database.workGenres)
             .insert(
-              db.WorkGenresCompanion.insert(
+              WorkGenresCompanion.insert(
                 id: Value(_idGenerator()),
                 workId: work.id,
                 genreId: genre.id,
@@ -292,7 +292,7 @@ class DriftWorkRepository implements WorkRepository {
         await (_database.update(
           _database.works,
         )..where((work) => work.id.equals(id) & work.deletedAt.isNull())).write(
-          db.WorksCompanion(deletedAt: Value(now), updatedAt: Value(now)),
+          WorksCompanion(deletedAt: Value(now), updatedAt: Value(now)),
         );
     if (updatedRows == 0) {
       throw StateError('Cannot delete missing or deleted work $id.');
@@ -314,7 +314,7 @@ class DriftWorkRepository implements WorkRepository {
     final author = await _database
         .into(_database.authors)
         .insertReturning(
-          db.AuthorsCompanion.insert(
+          AuthorsCompanion.insert(
             id: Value(_idGenerator()),
             name: storedName,
             createdAt: Value(now),
@@ -339,7 +339,7 @@ class DriftWorkRepository implements WorkRepository {
     final genre = await _database
         .into(_database.genres)
         .insertReturning(
-          db.GenresCompanion.insert(
+          GenresCompanion.insert(
             id: Value(_idGenerator()),
             name: storedName,
             createdAt: Value(now),
@@ -349,7 +349,7 @@ class DriftWorkRepository implements WorkRepository {
     return _mapGenre(genre);
   }
 
-  Future<Work> _mapWork(db.Work row) async {
+  Future<Work> _mapWork(WorkRow row) async {
     final authorLinks =
         await (_database.select(_database.workAuthors)..where(
               (link) => link.workId.equals(row.id) & link.deletedAt.isNull(),
@@ -390,7 +390,7 @@ class DriftWorkRepository implements WorkRepository {
     );
   }
 
-  Author _mapAuthor(db.Author row) => Author(
+  Author _mapAuthor(AuthorRow row) => Author(
     id: row.id,
     name: row.name,
     createdAt: row.createdAt,
@@ -398,7 +398,7 @@ class DriftWorkRepository implements WorkRepository {
     deletedAt: row.deletedAt,
   );
 
-  Genre _mapGenre(db.Genre row) => Genre(
+  Genre _mapGenre(GenreRow row) => Genre(
     id: row.id,
     name: row.name,
     createdAt: row.createdAt,
@@ -406,7 +406,7 @@ class DriftWorkRepository implements WorkRepository {
     deletedAt: row.deletedAt,
   );
 
-  Edition _mapEdition(db.Edition row) => Edition(
+  Edition _mapEdition(EditionRow row) => Edition(
     id: row.id,
     workId: row.workId,
     isbn: row.isbn,

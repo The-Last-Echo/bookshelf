@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:bookshelf/data/database/app_database.dart';
 import 'package:bookshelf/data/repositories/drift_work_repository.dart';
 import 'package:bookshelf/domain/models/edition.dart';
-import 'package:bookshelf/domain/models/work.dart' as domain;
+import 'package:bookshelf/domain/models/work.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -72,7 +72,7 @@ void main() {
   });
 
   test('watchWorks excludes soft-deleted works', () async {
-    final iterator = StreamIterator<List<domain.Work>>(repository.watchWorks());
+    final iterator = StreamIterator<List<Work>>(repository.watchWorks());
     expect(await iterator.moveNext(), isTrue);
     expect(iterator.current, isEmpty);
 

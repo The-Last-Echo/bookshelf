@@ -2,6 +2,7 @@ part of '../app_database.dart';
 
 @TableIndex(name: 'readings_work_id_idx', columns: {#workId})
 @TableIndex(name: 'readings_deleted_at_idx', columns: {#deletedAt})
+@DataClassName('ReadingRow')
 class Readings extends CommonTable {
   TextColumn get workId => text()();
 

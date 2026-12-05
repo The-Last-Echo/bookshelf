@@ -1,6 +1,7 @@
 part of '../app_database.dart';
 
 @TableIndex(name: 'reading_progress_deleted_at_idx', columns: {#deletedAt})
+@DataClassName('ReadingProgressRow')
 class ReadingProgress extends CommonTable {
   TextColumn get readingId => text()();
 

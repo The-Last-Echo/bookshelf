@@ -1,6 +1,7 @@
 part of '../app_database.dart';
 
 @TableIndex(name: 'quotes_deleted_at_idx', columns: {#deletedAt})
+@DataClassName('QuoteRow')
 class Quotes extends CommonTable {
   TextColumn get workId => text()();
 

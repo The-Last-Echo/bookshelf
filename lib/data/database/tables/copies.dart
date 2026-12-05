@@ -1,6 +1,7 @@
 part of '../app_database.dart';
 
 @TableIndex(name: 'copies_deleted_at_idx', columns: {#deletedAt})
+@DataClassName('CopyRow')
 class Copies extends CommonTable {
   TextColumn get editionId => text()();
 

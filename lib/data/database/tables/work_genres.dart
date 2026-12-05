@@ -1,6 +1,7 @@
 part of '../app_database.dart';
 
 @TableIndex(name: 'work_genres_deleted_at_idx', columns: {#deletedAt})
+@DataClassName('WorkGenreRow')
 class WorkGenres extends CommonTable {
   TextColumn get workId => text()();
 
