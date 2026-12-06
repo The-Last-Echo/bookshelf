@@ -7,12 +7,16 @@ import '../../domain/models/copy.dart';
 import '../../domain/models/edition.dart';
 import '../../domain/models/genre.dart';
 import '../../domain/models/library_item.dart';
+import '../../domain/models/loan.dart';
+import '../../domain/models/loan_rules.dart';
 import '../../domain/models/reading.dart';
 import '../../domain/models/reading_progress_entry.dart';
 import '../../domain/models/reading_with_progress.dart';
 import '../../domain/models/work.dart';
 import '../../domain/models/work_detail.dart';
+import '../../domain/models/work_holdings.dart';
 import '../../domain/partial_date.dart';
+import '../../domain/repositories/loan_errors.dart';
 import '../../domain/repositories/work_repository.dart';
 import '../database/app_database.dart';
 
@@ -41,6 +45,7 @@ class DriftWorkRepository implements WorkRepository {
     if (copy != null && edition == null) {
       throw ArgumentError('A copy requires an edition.');
     }
+    final borrowDates = copy == null ? null : _validateCopyDraft(copy);
 
     final normalizedIsbn = _normalizeOptionalIsbn(edition?.isbn);
     final storedSummary = _optionalText(summary);
@@ -123,22 +128,7 @@ class DriftWorkRepository implements WorkRepository {
             );
 
         if (copy != null) {
-          await _database
-              .into(_database.copies)
-              .insert(
-                CopiesCompanion.insert(
-                  id: Value(_idGenerator()),
-                  editionId: editionId,
-                  ownership: copy.ownership,
-                  purchaseDate: Value(_calendarDate(copy.purchaseDate)),
-                  purchasePriceCents: Value(copy.purchasePriceCents),
-                  currency: Value(copy.currency),
-                  purchasePlace: Value(_optionalText(copy.purchasePlace)),
-                  condition: Value(_optionalText(copy.condition)),
-                  createdAt: Value(now),
-                  updatedAt: Value(now),
-                ),
-              );
+          await _insertCopy(editionId, copy, now, borrowDates: borrowDates);
         }
       }
 
@@ -189,6 +179,7 @@ class DriftWorkRepository implements WorkRepository {
             _database.copies,
             _database.readings,
             _database.readingProgress,
+            _database.loans,
           },
         )
         .watch()
@@ -214,6 +205,10 @@ class DriftWorkRepository implements WorkRepository {
         .where((edition) => edition.deletedAt == null)
         .toList();
     final copyRows = await _database.select(_database.copies).get();
+    final loanRows = await (_database.select(
+      _database.loans,
+    )..where((loan) => loan.deletedAt.isNull())).get();
+    final loans = loanRows.map(_mapLoan).toList();
     final readingRows = await (_database.select(
       _database.readings,
     )..where((reading) => reading.deletedAt.isNull())).get();
@@ -283,6 +278,24 @@ class DriftWorkRepository implements WorkRepository {
           .whereType<Genre>()
           .toList();
       final workEditions = editionsByWork[row.id] ?? const <EditionRow>[];
+      final workEditionIds = workEditions.map((edition) => edition.id).toSet();
+      final workCopies = copyRows
+          .where(
+            (copy) =>
+                copy.deletedAt == null &&
+                workEditionIds.contains(copy.editionId),
+          )
+          .map(_mapCopy)
+          .toList();
+      final workCopyIds = workCopies.map((copy) => copy.id).toSet();
+      final workLoans = loans
+          .where((loan) => workCopyIds.contains(loan.copyId))
+          .toList();
+      final holdings = calculateWorkHoldings(
+        copies: workCopies,
+        loans: workLoans,
+        today: calendarDate(_clock()),
+      );
       final workReadings = readingsByWork[row.id] ?? const <Reading>[];
       final inProgressReading = workReadings.cast<Reading?>().firstWhere(
         (reading) => reading?.status == ReadingStatus.inProgress,
@@ -324,6 +337,13 @@ class DriftWorkRepository implements WorkRepository {
         ),
         lastReadAt: latestFinishedDateForWork(workReadings),
         createdAt: row.createdAt,
+        possede: holdings.possede,
+        pretee: holdings.pretee,
+        empruntee: holdings.empruntee,
+        enRetard: holdings.enRetard,
+        rendu: holdings.rendu,
+        loanPersonNames: holdings.personNames,
+        nextDueOn: holdings.nextDueOn,
       );
     }).toList();
   }
@@ -443,6 +463,7 @@ class DriftWorkRepository implements WorkRepository {
 
   @override
   Future<Copy> addCopy(String editionId, CopyDraft copy) async {
+    final borrowDates = _validateCopyDraft(copy);
     return _database.transaction(() async {
       final edition =
           await (_database.select(_database.editions)..where(
@@ -462,7 +483,12 @@ class DriftWorkRepository implements WorkRepository {
           'Cannot add a copy to an edition of missing work ${edition.workId}.',
         );
       }
-      final row = await _insertCopy(editionId, copy, _now());
+      final row = await _insertCopy(
+        editionId,
+        copy,
+        _now(),
+        borrowDates: borrowDates,
+      );
       return _mapCopy(row);
     });
   }
@@ -473,6 +499,7 @@ class DriftWorkRepository implements WorkRepository {
     EditionDraft edition, {
     CopyDraft? copy,
   }) async {
+    final borrowDates = copy == null ? null : _validateCopyDraft(copy);
     final normalizedIsbn = _normalizeOptionalIsbn(edition.isbn);
     return _database.transaction(() async {
       final work =
@@ -491,7 +518,7 @@ class DriftWorkRepository implements WorkRepository {
         now,
       );
       if (copy != null) {
-        await _insertCopy(editionRow.id, copy, now);
+        await _insertCopy(editionRow.id, copy, now, borrowDates: borrowDates);
       }
       return _mapEdition(editionRow);
     });
@@ -648,8 +675,13 @@ class DriftWorkRepository implements WorkRepository {
         );
   }
 
-  Future<CopyRow> _insertCopy(String editionId, CopyDraft copy, DateTime now) {
-    return _database
+  Future<CopyRow> _insertCopy(
+    String editionId,
+    CopyDraft copy,
+    DateTime now, {
+    ValidatedLoanDates? borrowDates,
+  }) async {
+    final row = await _database
         .into(_database.copies)
         .insertReturning(
           CopiesCompanion.insert(
@@ -665,6 +697,45 @@ class DriftWorkRepository implements WorkRepository {
             updatedAt: Value(now),
           ),
         );
+    if (borrowDates != null) {
+      await _database
+          .into(_database.loans)
+          .insert(
+            LoansCompanion.insert(
+              id: Value(_idGenerator()),
+              copyId: row.id,
+              direction: LoanDirection.borrowed.databaseValue,
+              personName: borrowDates.personName,
+              startDate: borrowDates.startedOn,
+              dueDate: Value(borrowDates.dueOn),
+              createdAt: Value(now),
+              updatedAt: Value(now),
+            ),
+          );
+    }
+    return row;
+  }
+
+  ValidatedLoanDates? _validateCopyDraft(CopyDraft copy) {
+    if (copy.ownership != 'owned' && copy.ownership != 'borrowed') {
+      throw InvalidCopyOwnershipException(copy.ownership);
+    }
+    if (copy.ownership == 'owned') {
+      if (copy.borrowDraft != null) {
+        throw const OwnedCopyCannotHaveLoanException();
+      }
+      return null;
+    }
+    final borrowDraft = copy.borrowDraft;
+    if (borrowDraft == null) {
+      throw const BorrowedCopyRequiresLoanException();
+    }
+    return validateLoanDraft(
+      personName: borrowDraft.personName,
+      startedOn: borrowDraft.startedOn,
+      dueOn: borrowDraft.dueOn,
+      today: calendarDate(_clock()),
+    );
   }
 
   Future<Author> _findOrCreateAuthor(String name, DateTime now) async {
@@ -827,6 +898,17 @@ class DriftWorkRepository implements WorkRepository {
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
     deletedAt: row.deletedAt,
+  );
+
+  Loan _mapLoan(LoanRow row) => Loan(
+    id: row.id,
+    copyId: row.copyId,
+    direction: LoanDirection.fromDatabaseValue(row.direction),
+    personName: row.personName,
+    startedOn: row.startDate,
+    dueOn: row.dueDate,
+    returnedOn: row.returnedDate,
+    createdAt: row.createdAt,
   );
 
   DateTime _now() => _clock().toUtc();

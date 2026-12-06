@@ -1,6 +1,7 @@
 class CopyDraft {
   const CopyDraft({
-    required this.ownership,
+    this.ownership = 'owned',
+    this.borrowDraft,
     this.purchaseDate,
     this.purchasePriceCents,
     this.currency = 'EUR',
@@ -9,11 +10,24 @@ class CopyDraft {
   });
 
   final String ownership;
+  final BorrowDraft? borrowDraft;
   final DateTime? purchaseDate;
   final int? purchasePriceCents;
   final String currency;
   final String? purchasePlace;
   final String? condition;
+}
+
+class BorrowDraft {
+  const BorrowDraft({
+    required this.personName,
+    required this.startedOn,
+    this.dueOn,
+  });
+
+  final String personName;
+  final DateTime startedOn;
+  final DateTime? dueOn;
 }
 
 class Copy {

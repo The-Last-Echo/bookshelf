@@ -38,7 +38,17 @@ void main() {
       edition: ownership == null && pageCount == null
           ? null
           : EditionDraft(pageCount: pageCount),
-      copy: ownership == null ? null : CopyDraft(ownership: ownership),
+      copy: ownership == null
+          ? null
+          : CopyDraft(
+              ownership: ownership,
+              borrowDraft: ownership == 'borrowed'
+                  ? BorrowDraft(
+                      personName: 'Lecteur test',
+                      startedOn: DateTime(now.year, now.month, now.day),
+                    )
+                  : null,
+            ),
     );
     await tester.pumpWidget(
       ProviderScope(

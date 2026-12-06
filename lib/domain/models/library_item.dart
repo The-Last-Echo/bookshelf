@@ -3,6 +3,8 @@ import 'genre.dart';
 import 'reading.dart';
 import 'work.dart';
 
+enum LibraryPossessionFlag { possede, pretee, empruntee, enRetard, rendu }
+
 enum LibraryStatus {
   nonLu,
   enCours,
@@ -44,9 +46,17 @@ class LibraryItem {
     required this.progressPercent,
     required this.lastReadAt,
     required this.createdAt,
+    this.possede = false,
+    this.pretee = false,
+    this.empruntee = false,
+    this.enRetard = false,
+    this.rendu = false,
+    List<String> loanPersonNames = const [],
+    this.nextDueOn,
   }) : authors = List.unmodifiable(authors),
        genres = List.unmodifiable(genres),
-       isbns = List.unmodifiable(isbns);
+       isbns = List.unmodifiable(isbns),
+       loanPersonNames = List.unmodifiable(loanPersonNames);
 
   final Work work;
   final List<Author> authors;
@@ -58,6 +68,21 @@ class LibraryItem {
   final double? progressPercent;
   final DateTime? lastReadAt;
   final DateTime createdAt;
+  final bool possede;
+  final bool pretee;
+  final bool empruntee;
+  final bool enRetard;
+  final bool rendu;
+  final List<String> loanPersonNames;
+  final DateTime? nextDueOn;
+
+  bool hasPossessionFlag(LibraryPossessionFlag flag) => switch (flag) {
+    LibraryPossessionFlag.possede => possede,
+    LibraryPossessionFlag.pretee => pretee,
+    LibraryPossessionFlag.empruntee => empruntee,
+    LibraryPossessionFlag.enRetard => enRetard,
+    LibraryPossessionFlag.rendu => rendu,
+  };
 }
 
 DateTime? latestFinishedDateForWork(Iterable<Reading> readings) {

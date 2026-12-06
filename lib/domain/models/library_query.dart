@@ -13,10 +13,12 @@ class LibraryQuery {
   LibraryQuery({
     this.text = '',
     Set<LibraryStatus> statuses = const {},
+    Set<LibraryPossessionFlag> possessionFlags = const {},
     Set<String> genreIds = const {},
     this.minimumRatingHalfStars,
     this.sort = LibrarySort.titleAscending,
   }) : statuses = Set.unmodifiable(statuses),
+       possessionFlags = Set.unmodifiable(possessionFlags),
        genreIds = Set.unmodifiable(genreIds) {
     if (minimumRatingHalfStars != null &&
         (minimumRatingHalfStars! < 1 || minimumRatingHalfStars! > 10)) {
@@ -30,6 +32,7 @@ class LibraryQuery {
 
   final String text;
   final Set<LibraryStatus> statuses;
+  final Set<LibraryPossessionFlag> possessionFlags;
   final Set<String> genreIds;
   final int? minimumRatingHalfStars;
   final LibrarySort sort;
@@ -37,6 +40,7 @@ class LibraryQuery {
   LibraryQuery copyWith({
     String? text,
     Set<LibraryStatus>? statuses,
+    Set<LibraryPossessionFlag>? possessionFlags,
     Set<String>? genreIds,
     int? minimumRatingHalfStars,
     bool clearMinimumRating = false,
@@ -45,6 +49,7 @@ class LibraryQuery {
     return LibraryQuery(
       text: text ?? this.text,
       statuses: statuses ?? this.statuses,
+      possessionFlags: possessionFlags ?? this.possessionFlags,
       genreIds: genreIds ?? this.genreIds,
       minimumRatingHalfStars: clearMinimumRating
           ? null
@@ -61,6 +66,10 @@ List<LibraryItem> filterAndSortLibraryItems(
   final words = _searchWords(query.text);
   final matches = items.where((item) {
     if (query.statuses.isNotEmpty && !query.statuses.contains(item.status)) {
+      return false;
+    }
+    if (query.possessionFlags.isNotEmpty &&
+        !query.possessionFlags.any(item.hasPossessionFlag)) {
       return false;
     }
     if (query.genreIds.isNotEmpty &&
@@ -93,6 +102,9 @@ bool _matchesWord(LibraryItem item, String word) {
       ) ||
       item.genres.any(
         (genre) => normalizeLibrarySearchText(genre.name).contains(word),
+      ) ||
+      item.loanPersonNames.any(
+        (name) => normalizeLibrarySearchText(name).contains(word),
       )) {
     return true;
   }

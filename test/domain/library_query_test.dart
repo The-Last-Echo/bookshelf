@@ -105,6 +105,40 @@ void main() {
     );
   });
 
+  test('matches at least one selected possession flag', () {
+    final possessed = _item('possessed', 'A', possede: true);
+    final overdue = _item('overdue', 'B', enRetard: true);
+    final unrelated = _item('unrelated', 'C');
+
+    expect(
+      filterAndSortLibraryItems(
+        [possessed, overdue, unrelated],
+        LibraryQuery(
+          possessionFlags: {
+            LibraryPossessionFlag.possede,
+            LibraryPossessionFlag.enRetard,
+          },
+        ),
+      ).map((item) => item.work.id),
+      ['possessed', 'overdue'],
+    );
+  });
+
+  test('searches current loan person names with accent normalization', () {
+    final item = _item(
+      'loan',
+      'Sans rapport',
+      loanPersonNames: ['Élodie Martin'],
+    );
+
+    expect(
+      filterAndSortLibraryItems([
+        item,
+      ], LibraryQuery(text: 'elodie martin')).map((match) => match.work.id),
+      ['loan'],
+    );
+  });
+
   test('filters by at least one selected genre', () {
     final fantasyItem = _item('fantasy', 'A', genres: [fantasy]);
     final bothGenres = _item('both', 'B', genres: [fantasy, history]);
@@ -264,6 +298,9 @@ LibraryItem _item(
   int? rating,
   DateTime? createdAt,
   DateTime? lastReadAt,
+  bool possede = false,
+  bool enRetard = false,
+  List<String> loanPersonNames = const [],
 }) {
   final created = createdAt ?? DateTime.utc(2024);
   return LibraryItem(
@@ -285,6 +322,9 @@ LibraryItem _item(
     progressPercent: null,
     lastReadAt: lastReadAt,
     createdAt: created,
+    possede: possede,
+    enRetard: enRetard,
+    loanPersonNames: loanPersonNames,
   );
 }
 

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:bookshelf/data/database/app_database.dart';
 import 'package:bookshelf/data/repositories/drift_reading_repository.dart';
+import 'package:bookshelf/domain/models/copy.dart';
 import 'package:bookshelf/domain/models/reading.dart';
 import 'package:bookshelf/domain/models/reading_with_progress.dart';
 import 'package:bookshelf/domain/partial_date.dart';
@@ -33,7 +34,7 @@ void main() {
   Future<String> createWork({
     List<int?> pageCounts = const [],
     List<int> copyEditionIndexes = const [],
-    String ownership = 'owned',
+    BorrowDraft? borrowDraft,
   }) async {
     final work = await database
         .into(database.works)
@@ -52,14 +53,39 @@ void main() {
       );
     }
     for (final editionIndex in copyEditionIndexes) {
-      await database
+      final copy = await database
           .into(database.copies)
-          .insert(
+          .insertReturning(
             CopiesCompanion.insert(
               editionId: editions[editionIndex].id,
-              ownership: ownership,
+              ownership: borrowDraft == null ? 'owned' : 'borrowed',
             ),
           );
+      if (borrowDraft != null) {
+        await database
+            .into(database.loans)
+            .insert(
+              LoansCompanion.insert(
+                copyId: copy.id,
+                direction: 'borrowed',
+                personName: borrowDraft.personName.trim(),
+                startDate: DateTime.utc(
+                  borrowDraft.startedOn.year,
+                  borrowDraft.startedOn.month,
+                  borrowDraft.startedOn.day,
+                ),
+                dueDate: Value(
+                  borrowDraft.dueOn == null
+                      ? null
+                      : DateTime.utc(
+                          borrowDraft.dueOn!.year,
+                          borrowDraft.dueOn!.month,
+                          borrowDraft.dueOn!.day,
+                        ),
+                ),
+              ),
+            );
+      }
     }
     return work.id;
   }
@@ -71,7 +97,10 @@ void main() {
       final oneBorrowedCopy = await createWork(
         pageCounts: [100],
         copyEditionIndexes: [0],
-        ownership: 'borrowed',
+        borrowDraft: BorrowDraft(
+          personName: 'Alex Martin',
+          startedOn: DateTime(2026, 6, 1),
+        ),
       );
       final twoCopies = await createWork(
         pageCounts: [100],
