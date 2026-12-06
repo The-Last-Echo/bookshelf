@@ -38,6 +38,8 @@
 
 ### Corrigé
 
+- L’export de la progression de lecture fonctionne et les échecs de sauvegarde
+  affichent leur étape ainsi que des détails techniques.
 - La date d’achat conserve le jour choisi même si elle est reçue avec une heure
   tardive.
 

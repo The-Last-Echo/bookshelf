@@ -7,20 +7,24 @@ import 'package:bookshelf/core/strings.dart';
 import 'package:bookshelf/data/backup/backup_service.dart';
 import 'package:bookshelf/data/database/app_database.dart';
 import 'package:bookshelf/domain/backup/backup_file_gateway.dart';
+import 'package:bookshelf/domain/backup/backup_models.dart';
 import 'package:bookshelf/domain/backup/safety_backup_store.dart';
 import 'package:bookshelf/main.dart';
 import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   final fixedNow = DateTime.utc(2026, 3, 4, 12);
   late AppDatabase database;
+  late _TestBackupService backupService;
   late _FakeGateway gateway;
   late _FakeSafetyStore safetyStore;
 
   setUp(() {
     database = AppDatabase.forTesting();
+    backupService = _TestBackupService(database, () => fixedNow);
     gateway = _FakeGateway();
     safetyStore = _FakeSafetyStore();
   });
@@ -34,6 +38,7 @@ void main() {
       ProviderScope(
         overrides: [
           appDatabaseProvider.overrideWithValue(database),
+          backupServiceProvider.overrideWithValue(backupService),
           backupFileGatewayProvider.overrideWithValue(gateway),
           safetyBackupStoreProvider.overrideWithValue(safetyStore),
           clockProvider.overrideWithValue(() => fixedNow),
@@ -49,18 +54,26 @@ void main() {
   }
 
   Future<String> makeBackup(String title) async {
-    final source = AppDatabase.forTesting();
-    try {
-      await source
-          .into(source.works)
-          .insert(WorksCompanion.insert(title: title));
-      return await BackupService(
-        source,
+    final root = jsonDecode(
+      await BackupService(
+        database,
         clock: () => fixedNow,
-      ).exportJson(appVersion: appVersion);
-    } finally {
-      await source.close();
-    }
+      ).exportJson(appVersion: appVersion),
+    ) as Map<String, dynamic>;
+    final tables = (root['tables'] as List).cast<Map<String, dynamic>>();
+    final works = tables.singleWhere((table) => table['name'] == 'works');
+    works['rows'] = [
+      {
+        'id': 'incoming-work',
+        'created_at': '2026-03-04T00:00:00Z',
+        'updated_at': '2026-03-04T00:00:00Z',
+        'deleted_at': null,
+        'title': title,
+        'summary': null,
+        'is_favorite': false,
+      },
+    ];
+    return jsonEncode(root);
   }
 
   Future<void> approveReplacement(WidgetTester tester) async {
@@ -68,7 +81,36 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('export warns, sends a dated name and valid JSON', (
+  Future<void> expectDiagnostic(
+    WidgetTester tester, {
+    required String message,
+    required String exceptionType,
+    required String exceptionMessage,
+  }) async {
+    expect(find.text(message), findsOneWidget);
+    expect(find.text('Détails techniques'), findsOneWidget);
+    await tester.tap(find.text('Détails techniques'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining(exceptionType), findsOneWidget);
+    expect(find.textContaining(exceptionMessage), findsOneWidget);
+    expect(find.text('Copier'), findsOneWidget);
+  }
+
+  void backupWidgetTest(
+    String description,
+    Future<void> Function(WidgetTester tester) body,
+  ) {
+    testWidgets(description, (tester) async {
+      try {
+        await body(tester);
+      } finally {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(seconds: 1));
+      }
+    });
+  }
+
+  backupWidgetTest('export warns, sends a dated name and valid JSON', (
     tester,
   ) async {
     await database
@@ -90,7 +132,9 @@ void main() {
     expect(find.text(Strings.backupExportSuccess(1)), findsOneWidget);
   });
 
-  testWidgets('export cancellation shows no success message', (tester) async {
+  backupWidgetTest('export cancellation shows no success message', (
+    tester,
+  ) async {
     gateway.saveResult = BackupFileSaveResult.cancelled;
     await openBackupScreen(tester);
 
@@ -103,7 +147,7 @@ void main() {
     expect(find.text(Strings.backupExportSuccess(0)), findsNothing);
   });
 
-  testWidgets('export errors are reported in French', (tester) async {
+  backupWidgetTest('export errors are reported in French', (tester) async {
     gateway.saveError = StateError('save failed');
     await openBackupScreen(tester);
 
@@ -112,10 +156,79 @@ void main() {
     await tester.tap(find.text(Strings.backupExport).last);
     await tester.pumpAndSettle();
 
-    expect(find.text(Strings.backupExportFailed), findsOneWidget);
+    await expectDiagnostic(
+      tester,
+      message: 'Impossible d’enregistrer le fichier de sauvegarde.',
+      exceptionType: 'StateError',
+      exceptionMessage: 'save failed',
+    );
   });
 
-  testWidgets('verification shows a preview and writes nothing', (
+  backupWidgetTest('export generation errors show technical details', (
+    tester,
+  ) async {
+    backupService.exportError = StateError('encoding failed');
+    await openBackupScreen(tester);
+
+    await tester.tap(find.text(Strings.backupExport));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(Strings.backupExport).last);
+    await tester.pumpAndSettle();
+
+    await expectDiagnostic(
+      tester,
+      message: 'Impossible de générer le fichier de sauvegarde.',
+      exceptionType: 'StateError',
+      exceptionMessage: 'encoding failed',
+    );
+    expect(gateway.savedName, equals(null));
+  });
+
+  backupWidgetTest('file reading errors show technical details', (
+    tester,
+  ) async {
+    gateway.pickError = StateError('provider read failed');
+    await openBackupScreen(tester);
+
+    await tester.tap(find.text(Strings.backupVerify));
+    await tester.pumpAndSettle();
+
+    await expectDiagnostic(
+      tester,
+      message: 'Impossible de lire le fichier de sauvegarde choisi.',
+      exceptionType: 'StateError',
+      exceptionMessage: 'provider read failed',
+    );
+  });
+
+  backupWidgetTest('validation errors show technical details', (tester) async {
+    gateway.selectedBytes = Uint8List.fromList(utf8.encode('{'));
+    await openBackupScreen(tester);
+
+    await tester.tap(find.text(Strings.backupVerify));
+    await tester.pumpAndSettle();
+
+    await expectDiagnostic(
+      tester,
+      message: 'La validation du fichier de sauvegarde a échoué.',
+      exceptionType: 'BackupException',
+      exceptionMessage: 'Unexpected end of input',
+    );
+  });
+
+  backupWidgetTest('file selection cancellation shows no error', (
+    tester,
+  ) async {
+    await openBackupScreen(tester);
+
+    await tester.tap(find.text(Strings.backupVerify));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Détails techniques'), findsNothing);
+    expect(find.text(Strings.backupInspectFailed), findsNothing);
+  });
+
+  backupWidgetTest('verification shows a preview and writes nothing', (
     tester,
   ) async {
     await database
@@ -135,7 +248,7 @@ void main() {
     expect(safetyStore.savedJson, isEmpty);
   });
 
-  testWidgets('restore creates a safety backup before replacement', (
+  backupWidgetTest('restore creates a safety backup before replacement', (
     tester,
   ) async {
     await database
@@ -148,7 +261,7 @@ void main() {
 
     await tester.tap(find.text(Strings.backupRestore));
     await tester.pumpAndSettle();
-    expect(find.text(Strings.backupPreviewTitle), findsOneWidget);
+    expect(find.text(Strings.backupPreviewTitle), findsNWidgets(2));
     expect(find.text(Strings.backupConfirmMessage(1, 1)), findsOneWidget);
     expect(safetyStore.savedJson, isEmpty);
     await approveReplacement(tester);
@@ -160,7 +273,7 @@ void main() {
     expect(find.text(Strings.backupRestoreSuccess), findsOneWidget);
   });
 
-  testWidgets('cancelling replacement leaves the database unchanged', (
+  backupWidgetTest('cancelling replacement leaves the database unchanged', (
     tester,
   ) async {
     await database
@@ -180,7 +293,7 @@ void main() {
     expect(safetyStore.savedJson, isEmpty);
   });
 
-  testWidgets('invalid backup shows validation problems without writes', (
+  backupWidgetTest('invalid backup shows validation problems without writes', (
     tester,
   ) async {
     await database
@@ -198,13 +311,17 @@ void main() {
 
     await tester.tap(find.text(Strings.backupRestore));
     await tester.pumpAndSettle();
+    await tester.tap(find.text(Strings.backupTechnicalDetails));
+    await tester.pumpAndSettle();
 
     expect(find.textContaining('authors'), findsOneWidget);
     expect(await _workTitles(database), ['Original']);
     expect(safetyStore.savedJson, isEmpty);
   });
 
-  testWidgets('newer backup version has a specific message', (tester) async {
+  backupWidgetTest('newer backup version has a specific message', (
+    tester,
+  ) async {
     await database
         .into(database.works)
         .insert(WorksCompanion.insert(title: 'Original'));
@@ -221,7 +338,9 @@ void main() {
     expect(await _workTitles(database), ['Original']);
   });
 
-  testWidgets('safety backup failure abandons the replacement', (tester) async {
+  backupWidgetTest('safety backup failure abandons the replacement', (
+    tester,
+  ) async {
     await database
         .into(database.works)
         .insert(WorksCompanion.insert(title: 'Original'));
@@ -236,10 +355,76 @@ void main() {
     await approveReplacement(tester);
 
     expect(await _workTitles(database), ['Original']);
-    expect(find.text(Strings.backupSafetySaveFailed), findsOneWidget);
+    await expectDiagnostic(
+      tester,
+      message: Strings.backupSafetySaveFailed,
+      exceptionType: 'StateError',
+      exceptionMessage: 'cannot save',
+    );
   });
 
-  testWidgets('security backup can be listed and restored', (tester) async {
+  backupWidgetTest('replacement errors show technical details', (tester) async {
+    await database
+        .into(database.works)
+        .insert(WorksCompanion.insert(title: 'Original'));
+    gateway.selectedBytes = Uint8List.fromList(
+      utf8.encode(await makeBackup('Incoming')),
+    );
+    backupService.restoreError = StateError('database write failed');
+    await openBackupScreen(tester);
+
+    await tester.tap(find.text(Strings.backupRestore));
+    await tester.pumpAndSettle();
+    await approveReplacement(tester);
+
+    expect(await _workTitles(database), ['Original']);
+    expect(safetyStore.savedJson, hasLength(1));
+    await expectDiagnostic(
+      tester,
+      message: Strings.backupReplacementFailed,
+      exceptionType: 'StateError',
+      exceptionMessage: 'database write failed',
+    );
+  });
+
+  backupWidgetTest('safety backup read errors show technical details', (
+    tester,
+  ) async {
+    safetyStore.backups = [
+      SafetyBackupInfo(id: 'safety-1', createdAt: fixedNow, workCount: 1),
+    ];
+    safetyStore.readError = StateError('backup file disappeared');
+    await openBackupScreen(tester);
+
+    await tester.tap(find.text(Strings.backupSafetyRestore));
+    await tester.pumpAndSettle();
+
+    await expectDiagnostic(
+      tester,
+      message: 'Impossible de lire la sauvegarde de sécurité.',
+      exceptionType: 'StateError',
+      exceptionMessage: 'backup file disappeared',
+    );
+  });
+
+  backupWidgetTest('safety backup list errors show technical details', (
+    tester,
+  ) async {
+    safetyStore.listError = StateError('backup directory unavailable');
+    await openBackupScreen(tester);
+    await tester.pumpAndSettle();
+
+    await expectDiagnostic(
+      tester,
+      message: Strings.backupSafetyListFailed,
+      exceptionType: 'StateError',
+      exceptionMessage: 'backup directory unavailable',
+    );
+  });
+
+  backupWidgetTest('security backup can be listed and restored', (
+    tester,
+  ) async {
     await database
         .into(database.works)
         .insert(WorksCompanion.insert(title: 'Current'));
@@ -289,6 +474,8 @@ class _FakeGateway implements BackupFileGateway {
 
 class _FakeSafetyStore implements SafetyBackupStore {
   Object? saveError;
+  Object? listError;
+  Object? readError;
   final List<String> savedJson = [];
   final Map<String, String> backupsById = {};
   List<SafetyBackupInfo> backups = const [];
@@ -300,10 +487,36 @@ class _FakeSafetyStore implements SafetyBackupStore {
   }
 
   @override
-  Future<List<SafetyBackupInfo>> listBackups() async => backups;
+  Future<List<SafetyBackupInfo>> listBackups() async {
+    if (listError case final error?) throw error;
+    return backups;
+  }
 
   @override
-  Future<String> readBackup(String id) async => backupsById[id]!;
+  Future<String> readBackup(String id) async {
+    if (readError case final error?) throw error;
+    return backupsById[id]!;
+  }
+}
+
+class _TestBackupService extends BackupService {
+  _TestBackupService(super.database, this.clock) : super(clock: clock);
+
+  final DateTime Function() clock;
+  Object? exportError;
+  Object? restoreError;
+
+  @override
+  Future<String> exportJson({required String appVersion}) async {
+    if (exportError case final error?) throw error;
+    return super.exportJson(appVersion: appVersion);
+  }
+
+  @override
+  Future<BackupRestoreResult> restoreReplacingAll(String json) async {
+    if (restoreError case final error?) throw error;
+    return super.restoreReplacingAll(json);
+  }
 }
 
 Future<List<String>> _workTitles(AppDatabase database) async =>

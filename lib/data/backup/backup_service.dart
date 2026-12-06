@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:drift/drift.dart';
+
 import '../../domain/backup/backup_models.dart';
 import '../database/app_database.dart';
 
@@ -7,6 +9,15 @@ const _formatName = 'bookshelf-backup';
 const _formatVersion = 1;
 const _maximumBytes = 50 * 1024 * 1024;
 const _maximumProblems = 20;
+
+const _calendarDateColumns = {
+  'copies.purchase_date',
+  'readings.started_at',
+  'readings.finished_at',
+  'loans.start_date',
+  'loans.due_date',
+  'loans.returned_date',
+};
 
 class _ColumnSpec {
   const _ColumnSpec(this.name, this.type, {this.nullable = false});
@@ -91,7 +102,7 @@ final _tables = [
     [
       ..._common,
       _field('reading_id', 'text'),
-      _field('recorded_at', 'date'),
+      _field('recorded_at', 'instant'),
       _field('current_page', 'int'),
     ],
     foreignKeys: {'reading_id': 'readings'},
@@ -150,11 +161,22 @@ class BackupService {
 
   final AppDatabase _database;
   final DateTime Function() _clock;
+  late final _columnTypes = {
+    for (final spec in _tables)
+      spec.name: {
+        for (final column in spec.columns)
+          column.name: _resolveDriftType(spec, column),
+      },
+  };
 
   Future<String> exportJson({required String appVersion}) async {
     final tables = <Map<String, Object?>>[];
     for (final name in _exportTables) {
       final spec = _tablesByName[name]!;
+      final types = {
+        for (final column in spec.columns)
+          column.name: _typeFromDrift(spec, column),
+      };
       final columns = spec.columns.map((column) => column.name).join(', ');
       final rows = await _database
           .customSelect(
@@ -168,7 +190,10 @@ class BackupService {
           for (final row in rows)
             {
               for (final column in spec.columns)
-                column.name: _encodeValue(row.data[column.name], column.type),
+                column.name: _encodeValue(
+                  row.data[column.name],
+                  types[column.name]!,
+                ),
             },
         ],
       });
@@ -341,7 +366,8 @@ class BackupService {
             row[column.name] = null;
             continue;
           }
-          final normalized = _validateValue(value, column.type);
+          final type = _typeFromDrift(spec, column);
+          final normalized = _validateValue(value, type);
           if (normalized == _invalid) {
             problem(
               spec.name,
@@ -477,6 +503,7 @@ class BackupService {
           if (batch.isNotEmpty) await _insertRows(spec, statement, batch);
         }
       });
+      _database.markTablesUpdated(_database.allTables);
     } catch (error, stackTrace) {
       throw BackupException(
         BackupErrorKind.restoreFailed,
@@ -497,10 +524,44 @@ class BackupService {
       for (final row in rows) {
         batch.customStatement(statement, [
           for (final column in spec.columns)
-            _sqlValue(row[column.name], column.type),
+            _sqlValue(row[column.name], _typeFromDrift(spec, column)),
         ]);
       }
     });
+  }
+
+  String _typeFromDrift(_TableSpec spec, _ColumnSpec column) {
+    return _columnTypes[spec.name]![column.name]!;
+  }
+
+  String _resolveDriftType(_TableSpec spec, _ColumnSpec column) {
+    final table = _database.allTables.singleWhere(
+      (candidate) => candidate.actualTableName == spec.name,
+    );
+    final driftColumn = table.$columns.singleWhere(
+      (candidate) => candidate.name == column.name,
+    );
+    if (driftColumn.type == DriftSqlType.dateTime) {
+      return _calendarDateColumns.contains('${spec.name}.${column.name}')
+          ? 'date'
+          : 'instant';
+    }
+    final driftType = switch (driftColumn.type) {
+      DriftSqlType.string => 'text',
+      DriftSqlType.int => 'int',
+      DriftSqlType.bool => 'bool',
+      _ => throw StateError(
+        'Type Drift non pris en charge pour ${spec.name}.${column.name}: '
+        '${driftColumn.type}',
+      ),
+    };
+    if (driftType != column.type) {
+      throw StateError(
+        'Type de sauvegarde incohérent pour ${spec.name}.${column.name}: '
+        '$driftType / ${column.type}',
+      );
+    }
+    return driftType;
   }
 }
 

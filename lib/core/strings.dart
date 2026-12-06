@@ -83,10 +83,24 @@ class Strings {
   static const backupUnknownFormat = 'Le format de sauvegarde est inconnu.';
   static const backupTooLarge =
       'Le fichier de sauvegarde dépasse la taille maximale de 50 Mo.';
+  static const backupExportGenerationFailed =
+      'Impossible de générer le fichier de sauvegarde.';
+  static const backupFileSaveFailed =
+      'Impossible d’enregistrer le fichier de sauvegarde.';
+  static const backupValidationFailed =
+      'La validation du fichier de sauvegarde a échoué.';
+  static const backupSafetyBackupReadFailed =
+      'Impossible de lire la sauvegarde de sécurité.';
+  static const backupReplacementFailed =
+      'Le remplacement de la bibliothèque a échoué. '
+      'La bibliothèque n’a pas été modifiée.';
+  static const backupReplacementPreparationFailed =
+      'Impossible de préparer le remplacement de la bibliothèque.';
   static const backupRestoreFailed =
       'La restauration a échoué. La bibliothèque n’a pas été modifiée.';
   static const backupExportFailed = 'Impossible d’exporter la bibliothèque.';
-  static const backupFileReadFailed = 'Impossible de lire ce fichier.';
+  static const backupFileReadFailed =
+      'Impossible de lire le fichier de sauvegarde choisi.';
   static const backupSafetySaveFailed =
       'La sauvegarde de sécurité a échoué. La bibliothèque n’a pas été modifiée.';
   static const backupSafetyList = 'Sauvegardes de sécurité';
@@ -100,6 +114,11 @@ class Strings {
       'Impossible de vérifier le fichier de sauvegarde.';
   static const backupSafetyListFailed =
       'Impossible de charger les sauvegardes de sécurité.';
+  static const backupTechnicalDetails = 'Détails techniques';
+  static const backupCopyDetails = 'Copier';
+  static const backupDetailsCopied = 'Détails techniques copiés.';
+  static const backupCopyDetailsFailed =
+      'Impossible de copier les détails techniques.';
   static const addBook = 'Ajouter un livre';
   static const searchBooks = 'Rechercher un livre';
   static const emptyLibrary = 'Votre bibliothèque est encore vide.';

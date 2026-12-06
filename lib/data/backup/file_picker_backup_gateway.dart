@@ -10,24 +10,40 @@ class FilePickerBackupGateway implements BackupFileGateway {
     required String suggestedName,
     required Uint8List bytes,
   }) async {
-    final result = await FilePicker.saveFile(
-      fileName: suggestedName,
-      bytes: bytes,
-      mimeType: 'application/json',
-      dialogTitle: 'Enregistrer la sauvegarde',
-    );
-    return result == null
-        ? BackupFileSaveResult.cancelled
-        : BackupFileSaveResult.saved;
+    try {
+      final result = await FilePicker.saveFile(
+        fileName: suggestedName,
+        bytes: bytes,
+        mimeType: 'application/json',
+        dialogTitle: 'Enregistrer la sauvegarde',
+      );
+      return result == null
+          ? BackupFileSaveResult.cancelled
+          : BackupFileSaveResult.saved;
+    } catch (error, stackTrace) {
+      throw BackupFileGatewayException(
+        operation: BackupFileOperation.save,
+        cause: error,
+        stackTrace: stackTrace,
+      );
+    }
   }
 
   @override
   Future<Uint8List?> pickBackupFile() async {
-    final file = await FilePicker.pickFile(
-      type: FileType.custom,
-      allowedExtensions: const ['json'],
-      dialogTitle: 'Choisir une sauvegarde',
-    );
-    return file?.readAsBytes();
+    try {
+      final file = await FilePicker.pickFile(
+        type: FileType.custom,
+        allowedExtensions: const ['json'],
+        dialogTitle: 'Choisir une sauvegarde',
+      );
+      return await file?.readAsBytes();
+    } catch (error, stackTrace) {
+      throw BackupFileGatewayException(
+        operation: BackupFileOperation.read,
+        cause: error,
+        stackTrace: stackTrace,
+      );
+    }
   }
 }

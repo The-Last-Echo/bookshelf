@@ -1,6 +1,7 @@
 import 'dart:convert';
-import 'dart:typed_data';
+import 'dart:developer' as developer;
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -8,8 +9,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/app_info.dart';
 import '../../core/providers.dart';
 import '../../core/strings.dart';
+import '../../data/backup/backup_service.dart';
 import '../../domain/backup/backup_file_gateway.dart';
 import '../../domain/backup/backup_models.dart';
+import '../../domain/models/work.dart';
 import '../../domain/backup/safety_backup_store.dart';
 
 class BackupScreen extends ConsumerStatefulWidget {
@@ -22,7 +25,7 @@ class BackupScreen extends ConsumerStatefulWidget {
 class _BackupScreenState extends ConsumerState<BackupScreen> {
   bool _busy = false;
   BackupPreview? _preview;
-  String? _previewError;
+  _BackupDiagnostic? _diagnostic;
 
   Future<void> _export() async {
     if (_busy) return;
@@ -45,25 +48,47 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     );
     if (confirmed != true || !mounted) return;
 
-    setState(() => _busy = true);
+    setState(() {
+      _busy = true;
+      _diagnostic = null;
+    });
     try {
-      final service = ref.read(backupServiceProvider);
-      final json = await service.exportJson(appVersion: appVersion);
-      final preview = service.inspect(json);
-      final result = await ref
-          .read(backupFileGatewayProvider)
-          .saveFile(
-            suggestedName: Strings.backupSuggestedName(
-              ref.read(clockProvider)().toLocal(),
-            ),
-            bytes: Uint8List.fromList(utf8.encode(json)),
-          );
+      late final BackupService service;
+      late final String json;
+      try {
+        service = ref.read(backupServiceProvider);
+        json = await service.exportJson(appVersion: appVersion);
+      } catch (error, stackTrace) {
+        _reportFailure(_BackupFailureStage.generation, error, stackTrace);
+        return;
+      }
+
+      late final BackupPreview preview;
+      try {
+        preview = service.inspect(json);
+      } catch (error, stackTrace) {
+        _reportFailure(_BackupFailureStage.validation, error, stackTrace);
+        return;
+      }
+
+      late final BackupFileSaveResult result;
+      try {
+        result = await ref
+            .read(backupFileGatewayProvider)
+            .saveFile(
+              suggestedName: Strings.backupSuggestedName(
+                ref.read(clockProvider)().toLocal(),
+              ),
+              bytes: Uint8List.fromList(utf8.encode(json)),
+            );
+      } catch (error, stackTrace) {
+        _reportFailure(_BackupFailureStage.fileSave, error, stackTrace);
+        return;
+      }
       if (!mounted || result == BackupFileSaveResult.cancelled) return;
       _showMessage(
         Strings.backupExportSuccess(preview.rowCounts['works'] ?? 0),
       );
-    } catch (error) {
-      if (mounted) _showError(error, operation: _BackupOperation.export);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -73,25 +98,34 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     if (_busy) return;
     setState(() {
       _busy = true;
-      _previewError = null;
+      _diagnostic = null;
     });
     try {
-      final bytes = await ref.read(backupFileGatewayProvider).pickBackupFile();
-      if (bytes == null || !mounted) return;
-      final preview = ref
-          .read(backupServiceProvider)
-          .inspect(utf8.decode(bytes));
-      setState(() => _preview = preview);
-    } catch (error) {
-      if (mounted) {
-        setState(() {
-          _preview = null;
-          _previewError = _messageFor(
-            error,
-            operation: _BackupOperation.inspect,
-          );
-        });
+      late final Uint8List? bytes;
+      try {
+        bytes = await ref.read(backupFileGatewayProvider).pickBackupFile();
+      } catch (error, stackTrace) {
+        _reportFailure(_BackupFailureStage.fileRead, error, stackTrace);
+        return;
       }
+      if (bytes == null || !mounted) return;
+
+      late final String json;
+      try {
+        json = utf8.decode(bytes);
+      } catch (error, stackTrace) {
+        _reportFailure(_BackupFailureStage.validation, error, stackTrace);
+        return;
+      }
+
+      late final BackupPreview preview;
+      try {
+        preview = ref.read(backupServiceProvider).inspect(json);
+      } catch (error, stackTrace) {
+        _reportFailure(_BackupFailureStage.validation, error, stackTrace);
+        return;
+      }
+      setState(() => _preview = preview);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -101,76 +135,129 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     if (_busy) return;
     await _runRestore(() async {
       final bytes = await ref.read(backupFileGatewayProvider).pickBackupFile();
-      if (bytes == null) return null;
-      return utf8.decode(bytes);
-    });
+      return bytes == null ? null : utf8.decode(bytes);
+    }, fromSafetyBackup: false);
   }
 
   Future<void> _restoreSafetyBackup(SafetyBackupInfo backup) async {
     if (_busy) return;
     await _runRestore(
       () => ref.read(safetyBackupStoreProvider).readBackup(backup.id),
+      fromSafetyBackup: true,
     );
   }
 
-  Future<void> _runRestore(Future<String?> Function() loadJson) async {
+  Future<void> _runRestore(
+    Future<String?> Function() loadJson, {
+    required bool fromSafetyBackup,
+  }) async {
     setState(() {
       _busy = true;
-      _previewError = null;
+      _diagnostic = null;
     });
+    late final String? json;
     try {
-      final json = await loadJson();
-      if (json == null || !mounted) return;
-      final service = ref.read(backupServiceProvider);
-      final preview = service.inspect(json);
-      setState(() => _preview = preview);
-      final currentWorks = await ref
-          .read(workRepositoryProvider)
-          .searchWorks('');
-      if (!mounted) return;
-      final confirmed = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text(Strings.backupConfirmTitle),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _BackupPreviewContent(preview: preview),
-                const SizedBox(height: 16),
-                Text(
-                  Strings.backupConfirmMessage(
-                    currentWorks.length,
-                    preview.rowCounts['works'] ?? 0,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text(Strings.cancel),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text(Strings.backupReplace),
-            ),
-          ],
-        ),
-      );
-      if (confirmed != true || !mounted) return;
+      json = await loadJson();
+    } catch (error, stackTrace) {
+      final stage = fromSafetyBackup
+          ? _BackupFailureStage.safetyBackupRead
+          : error is BackupException &&
+                error.kind == BackupErrorKind.invalidJson
+          ? _BackupFailureStage.validation
+          : error is FormatException
+          ? _BackupFailureStage.validation
+          : _BackupFailureStage.fileRead;
+      _reportFailure(stage, error, stackTrace);
+      if (mounted) setState(() => _busy = false);
+      return;
+    }
+    if (json == null || !mounted) {
+      if (mounted) setState(() => _busy = false);
+      return;
+    }
 
+    late final BackupService service;
+    late final BackupPreview preview;
+    try {
+      service = ref.read(backupServiceProvider);
+      preview = service.inspect(json);
+    } catch (error, stackTrace) {
+      _reportFailure(_BackupFailureStage.validation, error, stackTrace);
+      if (mounted) setState(() => _busy = false);
+      return;
+    }
+    setState(() => _preview = preview);
+
+    late final List<Work> currentWorks;
+    try {
+      currentWorks = await ref.read(workRepositoryProvider).searchWorks('');
+    } catch (error, stackTrace) {
+      _reportFailure(
+        _BackupFailureStage.replacementPreparation,
+        error,
+        stackTrace,
+      );
+      if (mounted) setState(() => _busy = false);
+      return;
+    }
+    if (!mounted) return;
+    setState(() => _busy = false);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text(Strings.backupConfirmTitle),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _BackupPreviewContent(preview: preview),
+              const SizedBox(height: 16),
+              Text(
+                Strings.backupConfirmMessage(
+                  currentWorks.length,
+                  preview.rowCounts['works'] ?? 0,
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text(Strings.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text(Strings.backupReplace),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _busy = true);
+
+    try {
+      late final String currentJson;
       try {
-        final currentJson = await service.exportJson(appVersion: appVersion);
+        currentJson = await service.exportJson(appVersion: appVersion);
+      } catch (error, stackTrace) {
+        _reportFailure(_BackupFailureStage.generation, error, stackTrace);
+        return;
+      }
+      try {
         await ref.read(safetyBackupStoreProvider).saveBackup(currentJson);
-      } catch (_) {
-        if (mounted) _showError(null, operation: _BackupOperation.safetySave);
+      } catch (error, stackTrace) {
+        _reportFailure(_BackupFailureStage.safetyBackup, error, stackTrace);
         return;
       }
 
-      await service.restoreReplacingAll(json);
+      try {
+        await service.restoreReplacingAll(json);
+      } catch (error, stackTrace) {
+        _reportFailure(_BackupFailureStage.replacement, error, stackTrace);
+        return;
+      }
       ref.invalidate(safetyBackupsProvider);
       ref.read(libraryQueryProvider.notifier).reset();
       if (!mounted) return;
@@ -181,45 +268,86 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
         ..showSnackBar(
           const SnackBar(content: Text(Strings.backupRestoreSuccess)),
         );
-    } catch (error) {
-      if (mounted) {
-        setState(() {
-          _previewError = _messageFor(
-            error,
-            operation: _BackupOperation.inspect,
-          );
-        });
-      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
-  void _showError(Object? error, {required _BackupOperation operation}) {
-    _showMessage(_messageFor(error, operation: operation));
+  void _reportFailure(
+    _BackupFailureStage stage,
+    Object error,
+    StackTrace stackTrace,
+  ) {
+    _logFailure(error, stackTrace, stage: stage);
+    if (!mounted) return;
+    setState(() {
+      _diagnostic = _BackupDiagnostic(
+        message: _failureMessage(stage),
+        additionalMessage: _additionalFailureMessage(stage, error),
+        error: error,
+      );
+      if (stage == _BackupFailureStage.fileRead ||
+          stage == _BackupFailureStage.validation ||
+          stage == _BackupFailureStage.safetyBackupRead) {
+        _preview = null;
+      }
+    });
   }
 
-  String _messageFor(Object? error, {required _BackupOperation operation}) {
-    if (operation == _BackupOperation.export) return Strings.backupExportFailed;
-    if (operation == _BackupOperation.safetySave) {
-      return Strings.backupSafetySaveFailed;
+  String _failureMessage(_BackupFailureStage stage) => switch (stage) {
+    _BackupFailureStage.generation => Strings.backupExportGenerationFailed,
+    _BackupFailureStage.fileSave => Strings.backupFileSaveFailed,
+    _BackupFailureStage.fileRead => Strings.backupFileReadFailed,
+    _BackupFailureStage.validation => Strings.backupValidationFailed,
+    _BackupFailureStage.safetyBackupRead =>
+      Strings.backupSafetyBackupReadFailed,
+    _BackupFailureStage.safetyBackup => Strings.backupSafetySaveFailed,
+    _BackupFailureStage.replacementPreparation =>
+      Strings.backupReplacementPreparationFailed,
+    _BackupFailureStage.replacement => Strings.backupReplacementFailed,
+    _BackupFailureStage.safetyBackupList => Strings.backupSafetyListFailed,
+    _BackupFailureStage.copy => Strings.backupCopyDetailsFailed,
+  };
+
+  String? _additionalFailureMessage(_BackupFailureStage stage, Object error) {
+    if (stage != _BackupFailureStage.validation) {
+      return null;
     }
-    if (error is BackupException) {
-      return switch (error.kind) {
-        BackupErrorKind.newerFormatVersion => Strings.backupNewerVersion,
-        BackupErrorKind.invalidJson => Strings.backupInvalidJson,
-        BackupErrorKind.unknownFormat => Strings.backupUnknownFormat,
-        BackupErrorKind.tooLarge => Strings.backupTooLarge,
-        BackupErrorKind.validation when error.problems.isNotEmpty =>
-          '${Strings.backupInvalidFile}\n'
-              '${error.problems.map((problem) => '• $problem').join('\n')}',
-        BackupErrorKind.validation => Strings.backupInvalidFile,
-        BackupErrorKind.restoreFailed => Strings.backupRestoreFailed,
-      };
+    if (error is FormatException) return Strings.backupInvalidJson;
+    if (error is! BackupException) return null;
+    return switch (error.kind) {
+      BackupErrorKind.invalidJson => Strings.backupInvalidJson,
+      BackupErrorKind.unknownFormat => Strings.backupUnknownFormat,
+      BackupErrorKind.newerFormatVersion => Strings.backupNewerVersion,
+      BackupErrorKind.tooLarge => Strings.backupTooLarge,
+      BackupErrorKind.validation when error.problems.isNotEmpty => null,
+      BackupErrorKind.validation => Strings.backupInvalidFile,
+      BackupErrorKind.restoreFailed => Strings.backupRestoreFailed,
+    };
+  }
+
+  void _logFailure(
+    Object error,
+    StackTrace stackTrace, {
+    required _BackupFailureStage stage,
+  }) {
+    developer.log(
+      'Étape ${_failureMessage(stage)}\n${_formatErrorChain(error)}',
+      name: 'bookshelf.backup',
+      error: _formatErrorChain(error),
+      stackTrace: _failureStackTrace(error, stackTrace),
+    );
+  }
+
+  Future<void> _copyDetails(_BackupDiagnostic diagnostic) async {
+    try {
+      await Clipboard.setData(
+        ClipboardData(text: _formatErrorChain(diagnostic.error)),
+      );
+      if (mounted) _showMessage(Strings.backupDetailsCopied);
+    } catch (error, stackTrace) {
+      _reportFailure(_BackupFailureStage.copy, error, stackTrace);
     }
-    return operation == _BackupOperation.inspect
-        ? Strings.backupInspectFailed
-        : Strings.backupRestoreFailed;
   }
 
   void _showMessage(String message) {
@@ -230,6 +358,15 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(safetyBackupsProvider, (previous, next) {
+      if (next case AsyncError(:final error, :final stackTrace)) {
+        _logFailure(
+          error,
+          stackTrace,
+          stage: _BackupFailureStage.safetyBackupList,
+        );
+      }
+    });
     final backups = ref.watch(safetyBackupsProvider);
     return Scaffold(
       appBar: AppBar(title: const Text(Strings.backupTitle)),
@@ -238,16 +375,10 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
           ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              if (_previewError case final error?) ...[
-                Semantics(
-                  liveRegion: true,
-                  child: Card(
-                    color: Theme.of(context).colorScheme.errorContainer,
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: SelectableText(error),
-                    ),
-                  ),
+              if (_diagnostic case final diagnostic?) ...[
+                _BackupDiagnosticPanel(
+                  diagnostic: diagnostic,
+                  onCopy: _copyDetails,
                 ),
                 const SizedBox(height: 8),
               ],
@@ -288,8 +419,13 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                     child: CircularProgressIndicator(),
                   ),
                 ),
-                error: (error, stackTrace) =>
-                    const Text(Strings.backupSafetyListFailed),
+                error: (error, stackTrace) => _BackupDiagnosticPanel(
+                  diagnostic: _BackupDiagnostic(
+                    message: Strings.backupSafetyListFailed,
+                    error: error,
+                  ),
+                  onCopy: _copyDetails,
+                ),
                 data: (items) => items.isEmpty
                     ? const Text(Strings.backupNoSafetyBackups)
                     : Column(
@@ -335,7 +471,111 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
   }
 }
 
-enum _BackupOperation { export, inspect, safetySave }
+enum _BackupFailureStage {
+  generation,
+  fileSave,
+  fileRead,
+  validation,
+  safetyBackupRead,
+  safetyBackup,
+  replacementPreparation,
+  replacement,
+  safetyBackupList,
+  copy,
+}
+
+class _BackupDiagnostic {
+  const _BackupDiagnostic({
+    required this.message,
+    required this.error,
+    this.additionalMessage,
+  });
+
+  final String message;
+  final String? additionalMessage;
+  final Object error;
+}
+
+class _BackupDiagnosticPanel extends StatelessWidget {
+  const _BackupDiagnosticPanel({
+    required this.diagnostic,
+    required this.onCopy,
+  });
+
+  final _BackupDiagnostic diagnostic;
+  final Future<void> Function(_BackupDiagnostic) onCopy;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      liveRegion: true,
+      child: Card(
+        color: Theme.of(context).colorScheme.errorContainer,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+              child: Text(diagnostic.message),
+            ),
+            if (diagnostic.additionalMessage case final message?)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                child: SelectableText(message),
+              ),
+            ExpansionTile(
+              title: const Text(Strings.backupTechnicalDetails),
+              childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+              children: [
+                SelectableText(_formatErrorChain(diagnostic.error)),
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: TextButton.icon(
+                    onPressed: () {
+                      onCopy(diagnostic);
+                    },
+                    icon: const Icon(Icons.copy),
+                    label: const Text(Strings.backupCopyDetails),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+String _formatErrorChain(Object error) {
+  final errors = <String>[];
+  Object current = error;
+  for (var depth = 0; depth < 8; depth++) {
+    errors.add('${current.runtimeType}: ${_safeErrorMessage(current)}');
+    final cause = switch (current) {
+      BackupException(:final cause) => cause,
+      BackupFileGatewayException(:final cause) => cause,
+      _ => null,
+    };
+    if (cause == null || identical(cause, current)) break;
+    current = cause;
+  }
+  return errors.join('\nCause: ');
+}
+
+String _safeErrorMessage(Object error) => switch (error) {
+  FormatException(:final message) => message,
+  BackupException(:final message) => message,
+  _ => error.toString(),
+};
+
+StackTrace _failureStackTrace(Object error, StackTrace fallback) {
+  if (error is BackupFileGatewayException) return error.stackTrace;
+  if (error is BackupException && error.stackTrace != null) {
+    return error.stackTrace!;
+  }
+  return fallback;
+}
 
 class _BackupAction extends StatelessWidget {
   const _BackupAction({
