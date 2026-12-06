@@ -9,10 +9,12 @@ class Readings extends CommonTable {
   TextColumn get copyId => text().nullable()();
 
   DateTimeColumn get startedAt =>
-      dateTime().map(const UtcDateTimeConverter())();
+      dateTime().map(const UtcDateTimeConverter()).nullable()();
 
   DateTimeColumn get finishedAt =>
       dateTime().map(const UtcDateTimeConverter()).nullable()();
+
+  TextColumn get finishedPrecision => text().nullable()();
 
   TextColumn get status => text().customConstraint(
     "NOT NULL CHECK (status IN ('in_progress', 'finished', 'abandoned'))",
@@ -26,5 +28,8 @@ class Readings extends CommonTable {
   List<String> get customConstraints => [
     'FOREIGN KEY (work_id) REFERENCES works (id)',
     'FOREIGN KEY (copy_id) REFERENCES copies (id)',
+    "CHECK (finished_precision IS NULL OR finished_precision IN ('day', 'month', 'year'))",
+    'CHECK ((finished_at IS NULL) = (finished_precision IS NULL))',
+    "CHECK (status <> 'in_progress' OR started_at IS NOT NULL)",
   ];
 }

@@ -4,6 +4,8 @@
 
 ### Ajouté
 
+- Il est possible de marquer un livre comme lu avec une date de fin au jour,
+  au mois, à l'année ou inconnue.
 - Le suivi de lecture est accessible depuis la fiche d’un livre, avec progression,
   historique et notes en demi-étoiles.
 - La bibliothèque permet de rechercher des livres et d'en ajouter manuellement
@@ -17,6 +19,8 @@
 
 ### Modifié
 
+- La base de données est mise à niveau pour prendre en charge les dates de
+  lecture partielles ou inconnues.
 - Les livres peuvent être modifiés depuis leur fiche et leur suppression peut
   être annulée depuis le message de confirmation.
 - La fiche d’un livre affiche un libellé pour chaque information renseignée ;

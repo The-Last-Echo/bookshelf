@@ -4,6 +4,7 @@ import 'package:bookshelf/data/database/app_database.dart';
 import 'package:bookshelf/data/repositories/drift_reading_repository.dart';
 import 'package:bookshelf/domain/models/reading.dart';
 import 'package:bookshelf/domain/models/reading_with_progress.dart';
+import 'package:bookshelf/domain/partial_date.dart';
 import 'package:bookshelf/domain/repositories/reading_errors.dart';
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:flutter_test/flutter_test.dart';
@@ -123,6 +124,105 @@ void main() {
     },
   );
 
+  test('markAsRead stores exact dates and ratings without progress', () async {
+    final workId = await createWork();
+    final reading = await repository.markAsRead(
+      workId,
+      startedOn: DateTime(2026, 6, 2, 23),
+      finishedOn: PartialDate(year: 2026, month: 6, day: 10),
+      ratingHalfStars: 9,
+    );
+
+    expect(reading.status, ReadingStatus.finished);
+    expect(reading.startedOn, DateTime.utc(2026, 6, 2));
+    expect(reading.finishedOn, PartialDate(year: 2026, month: 6, day: 10));
+    expect(reading.ratingHalfStars, 9);
+    final stored = await (database.select(
+      database.readings,
+    )..where((row) => row.id.equals(reading.id))).getSingle();
+    expect(stored.finishedAt, DateTime.utc(2026, 6, 10));
+    expect(stored.finishedPrecision, 'day');
+    expect(await database.select(database.readingProgress).get(), isEmpty);
+  });
+
+  test('markAsRead allows unknown, year-only and month-only dates', () async {
+    final unknown = await repository.markAsRead(await createWork());
+    final year = await repository.markAsRead(
+      await createWork(),
+      finishedOn: PartialDate(year: 2025),
+    );
+    final month = await repository.markAsRead(
+      await createWork(),
+      finishedOn: PartialDate(year: 2026, month: 5),
+    );
+
+    expect(unknown.startedOn, isNull);
+    expect(unknown.finishedOn, isNull);
+    expect(year.finishedOn?.storedDate, DateTime.utc(2025, 1, 1));
+    expect(year.finishedOn?.precision, PartialDatePrecision.year);
+    expect(month.finishedOn?.storedDate, DateTime.utc(2026, 5, 1));
+    expect(month.finishedOn?.precision, PartialDatePrecision.month);
+    expect(await database.select(database.readingProgress).get(), isEmpty);
+  });
+
+  test('markAsRead rejects ratings outside the supported range', () async {
+    for (final rating in [0, 11]) {
+      await expectLater(
+        repository.markAsRead(await createWork(), ratingHalfStars: rating),
+        throwsA(isA<InvalidReadingRatingException>()),
+      );
+    }
+  });
+
+  test('markAsRead rejects future years, months and days', () async {
+    final futureDates = [
+      PartialDate(year: 2027),
+      PartialDate(year: 2026, month: 7),
+      PartialDate(year: 2026, month: 6, day: 21),
+    ];
+    for (final finishedOn in futureDates) {
+      await expectLater(
+        repository.markAsRead(await createWork(), finishedOn: finishedOn),
+        throwsA(isA<ReadingDateInFutureException>()),
+      );
+    }
+  });
+
+  test('markAsRead rejects a start date after the end period', () async {
+    await expectLater(
+      repository.markAsRead(
+        await createWork(),
+        startedOn: DateTime(2026, 6, 1),
+        finishedOn: PartialDate(year: 2026, month: 5),
+      ),
+      throwsA(isA<InvalidReadingDateRangeException>()),
+    );
+  });
+
+  test(
+    'markAsRead accepts a start date on the last day of the end period',
+    () async {
+      final reading = await repository.markAsRead(
+        await createWork(),
+        startedOn: DateTime(2026, 5, 31),
+        finishedOn: PartialDate(year: 2026, month: 5),
+      );
+
+      expect(reading.startedOn, DateTime.utc(2026, 5, 31));
+      expect(reading.finishedOn?.lastDayOfPeriod, DateTime.utc(2026, 5, 31));
+    },
+  );
+
+  test('markAsRead rejects a work with an in-progress reading', () async {
+    final workId = await createWork();
+    await repository.startReading(workId, DateTime(2026, 6, 1));
+
+    await expectLater(
+      repository.markAsRead(workId),
+      throwsA(isA<ReadingAlreadyInProgressException>()),
+    );
+  });
+
   test('treats a soft-deleted work as not found', () async {
     final workId = await createWork();
     await (database.update(database.works)
@@ -239,8 +339,12 @@ void main() {
       );
 
       expect(finished.status, ReadingStatus.finished);
-      expect(finished.finishedOn, DateTime.utc(2026, 6, 15));
+      expect(finished.finishedOn, PartialDate(year: 2026, month: 6, day: 15));
       expect(finished.ratingHalfStars, isNull);
+      final stored = await (database.select(
+        database.readings,
+      )..where((row) => row.id.equals(reading.id))).getSingle();
+      expect(stored.finishedPrecision, 'day');
       final progress = await database.select(database.readingProgress).get();
       expect(progress, hasLength(1));
       expect(progress.single.currentPage, 4);
@@ -325,8 +429,12 @@ void main() {
     );
 
     expect(abandoned.status, ReadingStatus.abandoned);
-    expect(abandoned.finishedOn, DateTime.utc(2026, 6, 10));
+    expect(abandoned.finishedOn, PartialDate(year: 2026, month: 6, day: 10));
     expect(abandoned.ratingHalfStars, isNull);
+    final stored = await (database.select(
+      database.readings,
+    )..where((row) => row.id.equals(reading.id))).getSingle();
+    expect(stored.finishedPrecision, 'day');
     await expectLater(
       repository.setRating(reading.id, 5),
       throwsA(isA<ReadingNotFinishedException>()),
@@ -356,6 +464,53 @@ void main() {
 
     final readings = await _watchSingle(repository, workId);
     expect(readings.map((item) => item.reading.id), [second.id, first.id]);
+  });
+
+  test('allows rereading after a book was marked as read', () async {
+    final workId = await createWork();
+    final finished = await repository.markAsRead(workId);
+    final reread = await repository.startReading(workId, DateTime(2026, 6, 20));
+
+    expect(finished.status, ReadingStatus.finished);
+    expect(reread.status, ReadingStatus.inProgress);
+    expect(
+      (await _watchSingle(repository, workId)).first.reading.id,
+      reread.id,
+    );
+  });
+
+  test(
+    'watchReadings sorts partial and unknown dates with undated last',
+    () async {
+      final workId = await createWork();
+      final oldest = await repository.markAsRead(
+        workId,
+        finishedOn: PartialDate(year: 2025),
+      );
+      final newest = await repository.markAsRead(
+        workId,
+        finishedOn: PartialDate(year: 2026, month: 5),
+      );
+      final undated = await repository.markAsRead(workId);
+      expect(
+        (await _watchSingle(repository, workId)).map((item) => item.reading.id),
+        [newest.id, oldest.id, undated.id],
+      );
+      expect(oldest.finishedOn?.year, 2025);
+      expect(undated.finishedOn, isNull);
+    },
+  );
+
+  test('soft deletion hides a reading with no dates', () async {
+    final workId = await createWork();
+    final reading = await repository.markAsRead(workId);
+    await repository.deleteReading(reading.id);
+
+    expect(await _watchSingle(repository, workId), isEmpty);
+    final stored = await (database.select(
+      database.readings,
+    )..where((row) => row.id.equals(reading.id))).getSingle();
+    expect(stored.deletedAt, isNotNull);
   });
 
   test('soft deletion hides a reading and permits another start', () async {
@@ -389,7 +544,7 @@ void main() {
       DateTime(2026, 6, 18, 23, 45),
     );
     expect(reading.startedOn, DateTime.utc(2026, 6, 18));
-    expect(reading.startedOn.isUtc, isTrue);
+    expect(reading.startedOn?.isUtc, isTrue);
     final stored = await (database.select(
       database.readings,
     )..where((row) => row.id.equals(reading.id))).getSingle();

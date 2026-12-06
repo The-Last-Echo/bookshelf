@@ -59,7 +59,7 @@ void main() {
           ReadingsCompanion.insert(
             workId: work.id,
             copyId: Value(copy.id),
-            startedAt: DateTime.utc(2026, 2, 1),
+            startedAt: Value(DateTime.utc(2026, 2, 1)),
             status: 'in_progress',
           ),
         );
@@ -99,7 +99,7 @@ void main() {
             .insert(
               ReadingsCompanion.insert(
                 workId: work.id,
-                startedAt: DateTime.utc(2026, 2, 1),
+                startedAt: Value(DateTime.utc(2026, 2, 1)),
                 status: 'in_progress',
                 ratingHalfStars: Value(rating),
               ),

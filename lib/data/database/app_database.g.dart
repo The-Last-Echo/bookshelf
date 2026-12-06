@@ -3351,14 +3351,14 @@ class $ReadingsTable extends Readings
     requiredDuringInsert: false,
   );
   @override
-  late final GeneratedColumnWithTypeConverter<DateTime, DateTime> startedAt =
+  late final GeneratedColumnWithTypeConverter<DateTime?, DateTime> startedAt =
       GeneratedColumn<DateTime>(
         'started_at',
         aliasedName,
-        false,
+        true,
         type: DriftSqlType.dateTime,
-        requiredDuringInsert: true,
-      ).withConverter<DateTime>($ReadingsTable.$converterstartedAt);
+        requiredDuringInsert: false,
+      ).withConverter<DateTime?>($ReadingsTable.$converterstartedAtn);
   @override
   late final GeneratedColumnWithTypeConverter<DateTime?, DateTime> finishedAt =
       GeneratedColumn<DateTime>(
@@ -3368,6 +3368,18 @@ class $ReadingsTable extends Readings
         type: DriftSqlType.dateTime,
         requiredDuringInsert: false,
       ).withConverter<DateTime?>($ReadingsTable.$converterfinishedAtn);
+  static const VerificationMeta _finishedPrecisionMeta = const VerificationMeta(
+    'finishedPrecision',
+  );
+  @override
+  late final GeneratedColumn<String> finishedPrecision =
+      GeneratedColumn<String>(
+        'finished_precision',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
   static const VerificationMeta _statusMeta = const VerificationMeta('status');
   @override
   late final GeneratedColumn<String> status = GeneratedColumn<String>(
@@ -3400,6 +3412,7 @@ class $ReadingsTable extends Readings
     copyId,
     startedAt,
     finishedAt,
+    finishedPrecision,
     status,
     ratingHalfStars,
   ];
@@ -3430,6 +3443,15 @@ class $ReadingsTable extends Readings
       context.handle(
         _copyIdMeta,
         copyId.isAcceptableOrUnknown(data['copy_id']!, _copyIdMeta),
+      );
+    }
+    if (data.containsKey('finished_precision')) {
+      context.handle(
+        _finishedPrecisionMeta,
+        finishedPrecision.isAcceptableOrUnknown(
+          data['finished_precision']!,
+          _finishedPrecisionMeta,
+        ),
       );
     }
     if (data.containsKey('status')) {
@@ -3488,17 +3510,21 @@ class $ReadingsTable extends Readings
         DriftSqlType.string,
         data['${effectivePrefix}copy_id'],
       ),
-      startedAt: $ReadingsTable.$converterstartedAt.fromSql(
+      startedAt: $ReadingsTable.$converterstartedAtn.fromSql(
         attachedDatabase.typeMapping.read(
           DriftSqlType.dateTime,
           data['${effectivePrefix}started_at'],
-        )!,
+        ),
       ),
       finishedAt: $ReadingsTable.$converterfinishedAtn.fromSql(
         attachedDatabase.typeMapping.read(
           DriftSqlType.dateTime,
           data['${effectivePrefix}finished_at'],
         ),
+      ),
+      finishedPrecision: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}finished_precision'],
       ),
       status: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
@@ -3526,6 +3552,8 @@ class $ReadingsTable extends Readings
       NullAwareTypeConverter.wrap($converterdeletedAt);
   static TypeConverter<DateTime, DateTime> $converterstartedAt =
       const UtcDateTimeConverter();
+  static TypeConverter<DateTime?, DateTime?> $converterstartedAtn =
+      NullAwareTypeConverter.wrap($converterstartedAt);
   static TypeConverter<DateTime, DateTime> $converterfinishedAt =
       const UtcDateTimeConverter();
   static TypeConverter<DateTime?, DateTime?> $converterfinishedAtn =
@@ -3539,8 +3567,9 @@ class ReadingRow extends DataClass implements Insertable<ReadingRow> {
   final DateTime? deletedAt;
   final String workId;
   final String? copyId;
-  final DateTime startedAt;
+  final DateTime? startedAt;
   final DateTime? finishedAt;
+  final String? finishedPrecision;
   final String status;
   final int? ratingHalfStars;
   const ReadingRow({
@@ -3550,8 +3579,9 @@ class ReadingRow extends DataClass implements Insertable<ReadingRow> {
     this.deletedAt,
     required this.workId,
     this.copyId,
-    required this.startedAt,
+    this.startedAt,
     this.finishedAt,
+    this.finishedPrecision,
     required this.status,
     this.ratingHalfStars,
   });
@@ -3578,15 +3608,18 @@ class ReadingRow extends DataClass implements Insertable<ReadingRow> {
     if (!nullToAbsent || copyId != null) {
       map['copy_id'] = Variable<String>(copyId);
     }
-    {
+    if (!nullToAbsent || startedAt != null) {
       map['started_at'] = Variable<DateTime>(
-        $ReadingsTable.$converterstartedAt.toSql(startedAt),
+        $ReadingsTable.$converterstartedAtn.toSql(startedAt),
       );
     }
     if (!nullToAbsent || finishedAt != null) {
       map['finished_at'] = Variable<DateTime>(
         $ReadingsTable.$converterfinishedAtn.toSql(finishedAt),
       );
+    }
+    if (!nullToAbsent || finishedPrecision != null) {
+      map['finished_precision'] = Variable<String>(finishedPrecision);
     }
     map['status'] = Variable<String>(status);
     if (!nullToAbsent || ratingHalfStars != null) {
@@ -3607,10 +3640,15 @@ class ReadingRow extends DataClass implements Insertable<ReadingRow> {
       copyId: copyId == null && nullToAbsent
           ? const Value.absent()
           : Value(copyId),
-      startedAt: Value(startedAt),
+      startedAt: startedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(startedAt),
       finishedAt: finishedAt == null && nullToAbsent
           ? const Value.absent()
           : Value(finishedAt),
+      finishedPrecision: finishedPrecision == null && nullToAbsent
+          ? const Value.absent()
+          : Value(finishedPrecision),
       status: Value(status),
       ratingHalfStars: ratingHalfStars == null && nullToAbsent
           ? const Value.absent()
@@ -3630,8 +3668,11 @@ class ReadingRow extends DataClass implements Insertable<ReadingRow> {
       deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
       workId: serializer.fromJson<String>(json['workId']),
       copyId: serializer.fromJson<String?>(json['copyId']),
-      startedAt: serializer.fromJson<DateTime>(json['startedAt']),
+      startedAt: serializer.fromJson<DateTime?>(json['startedAt']),
       finishedAt: serializer.fromJson<DateTime?>(json['finishedAt']),
+      finishedPrecision: serializer.fromJson<String?>(
+        json['finishedPrecision'],
+      ),
       status: serializer.fromJson<String>(json['status']),
       ratingHalfStars: serializer.fromJson<int?>(json['ratingHalfStars']),
     );
@@ -3646,8 +3687,9 @@ class ReadingRow extends DataClass implements Insertable<ReadingRow> {
       'deletedAt': serializer.toJson<DateTime?>(deletedAt),
       'workId': serializer.toJson<String>(workId),
       'copyId': serializer.toJson<String?>(copyId),
-      'startedAt': serializer.toJson<DateTime>(startedAt),
+      'startedAt': serializer.toJson<DateTime?>(startedAt),
       'finishedAt': serializer.toJson<DateTime?>(finishedAt),
+      'finishedPrecision': serializer.toJson<String?>(finishedPrecision),
       'status': serializer.toJson<String>(status),
       'ratingHalfStars': serializer.toJson<int?>(ratingHalfStars),
     };
@@ -3660,8 +3702,9 @@ class ReadingRow extends DataClass implements Insertable<ReadingRow> {
     Value<DateTime?> deletedAt = const Value.absent(),
     String? workId,
     Value<String?> copyId = const Value.absent(),
-    DateTime? startedAt,
+    Value<DateTime?> startedAt = const Value.absent(),
     Value<DateTime?> finishedAt = const Value.absent(),
+    Value<String?> finishedPrecision = const Value.absent(),
     String? status,
     Value<int?> ratingHalfStars = const Value.absent(),
   }) => ReadingRow(
@@ -3671,8 +3714,11 @@ class ReadingRow extends DataClass implements Insertable<ReadingRow> {
     deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
     workId: workId ?? this.workId,
     copyId: copyId.present ? copyId.value : this.copyId,
-    startedAt: startedAt ?? this.startedAt,
+    startedAt: startedAt.present ? startedAt.value : this.startedAt,
     finishedAt: finishedAt.present ? finishedAt.value : this.finishedAt,
+    finishedPrecision: finishedPrecision.present
+        ? finishedPrecision.value
+        : this.finishedPrecision,
     status: status ?? this.status,
     ratingHalfStars: ratingHalfStars.present
         ? ratingHalfStars.value
@@ -3690,6 +3736,9 @@ class ReadingRow extends DataClass implements Insertable<ReadingRow> {
       finishedAt: data.finishedAt.present
           ? data.finishedAt.value
           : this.finishedAt,
+      finishedPrecision: data.finishedPrecision.present
+          ? data.finishedPrecision.value
+          : this.finishedPrecision,
       status: data.status.present ? data.status.value : this.status,
       ratingHalfStars: data.ratingHalfStars.present
           ? data.ratingHalfStars.value
@@ -3708,6 +3757,7 @@ class ReadingRow extends DataClass implements Insertable<ReadingRow> {
           ..write('copyId: $copyId, ')
           ..write('startedAt: $startedAt, ')
           ..write('finishedAt: $finishedAt, ')
+          ..write('finishedPrecision: $finishedPrecision, ')
           ..write('status: $status, ')
           ..write('ratingHalfStars: $ratingHalfStars')
           ..write(')'))
@@ -3724,6 +3774,7 @@ class ReadingRow extends DataClass implements Insertable<ReadingRow> {
     copyId,
     startedAt,
     finishedAt,
+    finishedPrecision,
     status,
     ratingHalfStars,
   );
@@ -3739,6 +3790,7 @@ class ReadingRow extends DataClass implements Insertable<ReadingRow> {
           other.copyId == this.copyId &&
           other.startedAt == this.startedAt &&
           other.finishedAt == this.finishedAt &&
+          other.finishedPrecision == this.finishedPrecision &&
           other.status == this.status &&
           other.ratingHalfStars == this.ratingHalfStars);
 }
@@ -3750,8 +3802,9 @@ class ReadingsCompanion extends UpdateCompanion<ReadingRow> {
   final Value<DateTime?> deletedAt;
   final Value<String> workId;
   final Value<String?> copyId;
-  final Value<DateTime> startedAt;
+  final Value<DateTime?> startedAt;
   final Value<DateTime?> finishedAt;
+  final Value<String?> finishedPrecision;
   final Value<String> status;
   final Value<int?> ratingHalfStars;
   final Value<int> rowid;
@@ -3764,6 +3817,7 @@ class ReadingsCompanion extends UpdateCompanion<ReadingRow> {
     this.copyId = const Value.absent(),
     this.startedAt = const Value.absent(),
     this.finishedAt = const Value.absent(),
+    this.finishedPrecision = const Value.absent(),
     this.status = const Value.absent(),
     this.ratingHalfStars = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -3775,13 +3829,13 @@ class ReadingsCompanion extends UpdateCompanion<ReadingRow> {
     this.deletedAt = const Value.absent(),
     required String workId,
     this.copyId = const Value.absent(),
-    required DateTime startedAt,
+    this.startedAt = const Value.absent(),
     this.finishedAt = const Value.absent(),
+    this.finishedPrecision = const Value.absent(),
     required String status,
     this.ratingHalfStars = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : workId = Value(workId),
-       startedAt = Value(startedAt),
        status = Value(status);
   static Insertable<ReadingRow> custom({
     Expression<String>? id,
@@ -3792,6 +3846,7 @@ class ReadingsCompanion extends UpdateCompanion<ReadingRow> {
     Expression<String>? copyId,
     Expression<DateTime>? startedAt,
     Expression<DateTime>? finishedAt,
+    Expression<String>? finishedPrecision,
     Expression<String>? status,
     Expression<int>? ratingHalfStars,
     Expression<int>? rowid,
@@ -3805,6 +3860,7 @@ class ReadingsCompanion extends UpdateCompanion<ReadingRow> {
       if (copyId != null) 'copy_id': copyId,
       if (startedAt != null) 'started_at': startedAt,
       if (finishedAt != null) 'finished_at': finishedAt,
+      if (finishedPrecision != null) 'finished_precision': finishedPrecision,
       if (status != null) 'status': status,
       if (ratingHalfStars != null) 'rating_half_stars': ratingHalfStars,
       if (rowid != null) 'rowid': rowid,
@@ -3818,8 +3874,9 @@ class ReadingsCompanion extends UpdateCompanion<ReadingRow> {
     Value<DateTime?>? deletedAt,
     Value<String>? workId,
     Value<String?>? copyId,
-    Value<DateTime>? startedAt,
+    Value<DateTime?>? startedAt,
     Value<DateTime?>? finishedAt,
+    Value<String?>? finishedPrecision,
     Value<String>? status,
     Value<int?>? ratingHalfStars,
     Value<int>? rowid,
@@ -3833,6 +3890,7 @@ class ReadingsCompanion extends UpdateCompanion<ReadingRow> {
       copyId: copyId ?? this.copyId,
       startedAt: startedAt ?? this.startedAt,
       finishedAt: finishedAt ?? this.finishedAt,
+      finishedPrecision: finishedPrecision ?? this.finishedPrecision,
       status: status ?? this.status,
       ratingHalfStars: ratingHalfStars ?? this.ratingHalfStars,
       rowid: rowid ?? this.rowid,
@@ -3868,13 +3926,16 @@ class ReadingsCompanion extends UpdateCompanion<ReadingRow> {
     }
     if (startedAt.present) {
       map['started_at'] = Variable<DateTime>(
-        $ReadingsTable.$converterstartedAt.toSql(startedAt.value),
+        $ReadingsTable.$converterstartedAtn.toSql(startedAt.value),
       );
     }
     if (finishedAt.present) {
       map['finished_at'] = Variable<DateTime>(
         $ReadingsTable.$converterfinishedAtn.toSql(finishedAt.value),
       );
+    }
+    if (finishedPrecision.present) {
+      map['finished_precision'] = Variable<String>(finishedPrecision.value);
     }
     if (status.present) {
       map['status'] = Variable<String>(status.value);
@@ -3899,6 +3960,7 @@ class ReadingsCompanion extends UpdateCompanion<ReadingRow> {
           ..write('copyId: $copyId, ')
           ..write('startedAt: $startedAt, ')
           ..write('finishedAt: $finishedAt, ')
+          ..write('finishedPrecision: $finishedPrecision, ')
           ..write('status: $status, ')
           ..write('ratingHalfStars: $ratingHalfStars, ')
           ..write('rowid: $rowid')
@@ -8512,8 +8574,9 @@ typedef $$ReadingsTableCreateCompanionBuilder = ReadingsCompanion Function({
   Value<DateTime?> deletedAt,
   required String workId,
   Value<String?> copyId,
-  required DateTime startedAt,
+  Value<DateTime?> startedAt,
   Value<DateTime?> finishedAt,
+  Value<String?> finishedPrecision,
   required String status,
   Value<int?> ratingHalfStars,
   Value<int> rowid,
@@ -8525,8 +8588,9 @@ typedef $$ReadingsTableUpdateCompanionBuilder = ReadingsCompanion Function({
   Value<DateTime?> deletedAt,
   Value<String> workId,
   Value<String?> copyId,
-  Value<DateTime> startedAt,
+  Value<DateTime?> startedAt,
   Value<DateTime?> finishedAt,
+  Value<String?> finishedPrecision,
   Value<String> status,
   Value<int?> ratingHalfStars,
   Value<int> rowid,
@@ -8574,7 +8638,7 @@ class $$ReadingsTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnWithTypeConverterFilters<DateTime, DateTime, DateTime> get startedAt =>
+  ColumnWithTypeConverterFilters<DateTime?, DateTime, DateTime> get startedAt =>
       $composableBuilder(
         column: $table.startedAt,
         builder: (column) => ColumnWithTypeConverterFilters(column),
@@ -8584,6 +8648,11 @@ class $$ReadingsTableFilterComposer
   get finishedAt => $composableBuilder(
     column: $table.finishedAt,
     builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnFilters<String> get finishedPrecision => $composableBuilder(
+    column: $table.finishedPrecision,
+    builder: (column) => ColumnFilters(column),
   );
 
   ColumnFilters<String> get status => $composableBuilder(
@@ -8646,6 +8715,11 @@ class $$ReadingsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get finishedPrecision => $composableBuilder(
+    column: $table.finishedPrecision,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get status => $composableBuilder(
     column: $table.status,
     builder: (column) => ColumnOrderings(column),
@@ -8684,7 +8758,7 @@ class $$ReadingsTableAnnotationComposer
   GeneratedColumn<String> get copyId =>
       $composableBuilder(column: $table.copyId, builder: (column) => column);
 
-  GeneratedColumnWithTypeConverter<DateTime, DateTime> get startedAt =>
+  GeneratedColumnWithTypeConverter<DateTime?, DateTime> get startedAt =>
       $composableBuilder(column: $table.startedAt, builder: (column) => column);
 
   GeneratedColumnWithTypeConverter<DateTime?, DateTime> get finishedAt =>
@@ -8692,6 +8766,11 @@ class $$ReadingsTableAnnotationComposer
         column: $table.finishedAt,
         builder: (column) => column,
       );
+
+  GeneratedColumn<String> get finishedPrecision => $composableBuilder(
+    column: $table.finishedPrecision,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<String> get status =>
       $composableBuilder(column: $table.status, builder: (column) => column);
@@ -8739,8 +8818,9 @@ class $$ReadingsTableTableManager
                 Value<DateTime?> deletedAt = const Value.absent(),
                 Value<String> workId = const Value.absent(),
                 Value<String?> copyId = const Value.absent(),
-                Value<DateTime> startedAt = const Value.absent(),
+                Value<DateTime?> startedAt = const Value.absent(),
                 Value<DateTime?> finishedAt = const Value.absent(),
+                Value<String?> finishedPrecision = const Value.absent(),
                 Value<String> status = const Value.absent(),
                 Value<int?> ratingHalfStars = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
@@ -8753,6 +8833,7 @@ class $$ReadingsTableTableManager
                 copyId: copyId,
                 startedAt: startedAt,
                 finishedAt: finishedAt,
+                finishedPrecision: finishedPrecision,
                 status: status,
                 ratingHalfStars: ratingHalfStars,
                 rowid: rowid,
@@ -8765,8 +8846,9 @@ class $$ReadingsTableTableManager
                 Value<DateTime?> deletedAt = const Value.absent(),
                 required String workId,
                 Value<String?> copyId = const Value.absent(),
-                required DateTime startedAt,
+                Value<DateTime?> startedAt = const Value.absent(),
                 Value<DateTime?> finishedAt = const Value.absent(),
+                Value<String?> finishedPrecision = const Value.absent(),
                 required String status,
                 Value<int?> ratingHalfStars = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
@@ -8779,6 +8861,7 @@ class $$ReadingsTableTableManager
                 copyId: copyId,
                 startedAt: startedAt,
                 finishedAt: finishedAt,
+                finishedPrecision: finishedPrecision,
                 status: status,
                 ratingHalfStars: ratingHalfStars,
                 rowid: rowid,

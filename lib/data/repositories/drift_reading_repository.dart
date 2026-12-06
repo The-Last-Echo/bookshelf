@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 import '../../domain/models/reading.dart';
 import '../../domain/models/reading_progress_entry.dart';
 import '../../domain/models/reading_with_progress.dart';
+import '../../domain/partial_date.dart';
 import '../../domain/repositories/reading_errors.dart';
 import '../../domain/repositories/reading_repository.dart';
 import '../database/app_database.dart';
@@ -56,8 +57,72 @@ class DriftReadingRepository implements ReadingRepository {
               id: Value(_idGenerator()),
               workId: workId,
               copyId: Value(copyId),
-              startedAt: normalizedStart,
+              startedAt: Value(normalizedStart),
               status: ReadingStatus.inProgress.databaseValue,
+              createdAt: Value(now),
+              updatedAt: Value(now),
+            ),
+          );
+      return _mapReading(row);
+    });
+  }
+
+  @override
+  Future<Reading> markAsRead(
+    String workId, {
+    PartialDate? finishedOn,
+    DateTime? startedOn,
+    int? ratingHalfStars,
+  }) async {
+    _validateRating(ratingHalfStars);
+    final normalizedStart = startedOn == null ? null : _calendarDate(startedOn);
+    if (normalizedStart != null) {
+      _validateNotFuture(normalizedStart);
+    }
+    if (finishedOn != null && finishedOn.isInFuture(_clock)) {
+      throw ReadingDateInFutureException();
+    }
+    if (normalizedStart != null &&
+        finishedOn != null &&
+        normalizedStart.isAfter(finishedOn.lastDayOfPeriod)) {
+      throw InvalidReadingDateRangeException();
+    }
+
+    return _database.transaction(() async {
+      final work =
+          await (_database.select(
+                _database.works,
+              )..where((row) => row.id.equals(workId) & row.deletedAt.isNull()))
+              .getSingleOrNull();
+      if (work == null) {
+        throw WorkNotFoundException(workId);
+      }
+
+      final activeReadings =
+          await (_database.select(_database.readings)..where(
+                (row) =>
+                    row.workId.equals(workId) &
+                    row.status.equals(ReadingStatus.inProgress.databaseValue) &
+                    row.deletedAt.isNull(),
+              ))
+              .get();
+      if (activeReadings.isNotEmpty) {
+        throw ReadingAlreadyInProgressException(workId);
+      }
+
+      final now = _now();
+      final row = await _database
+          .into(_database.readings)
+          .insertReturning(
+            ReadingsCompanion.insert(
+              id: Value(_idGenerator()),
+              workId: workId,
+              copyId: Value(await _uniqueNonDeletedCopyId(workId)),
+              startedAt: Value(normalizedStart),
+              finishedAt: Value(finishedOn?.storedDate),
+              finishedPrecision: Value(finishedOn?.precision.databaseValue),
+              status: ReadingStatus.finished.databaseValue,
+              ratingHalfStars: Value(ratingHalfStars),
               createdAt: Value(now),
               updatedAt: Value(now),
             ),
@@ -122,7 +187,7 @@ class DriftReadingRepository implements ReadingRepository {
       if (row.status != ReadingStatus.inProgress.databaseValue) {
         throw ReadingNotInProgressException(readingId);
       }
-      _validateDateRange(row.startedAt, normalizedFinish);
+      _validateDateRange(row.startedAt!, normalizedFinish);
       _validateNotFuture(normalizedFinish);
 
       final now = _now();
@@ -131,6 +196,7 @@ class DriftReadingRepository implements ReadingRepository {
       )..where((reading) => reading.id.equals(readingId))).write(
         ReadingsCompanion(
           finishedAt: Value(normalizedFinish),
+          finishedPrecision: const Value('day'),
           status: Value(ReadingStatus.finished.databaseValue),
           ratingHalfStars: Value(ratingHalfStars),
           updatedAt: Value(now),
@@ -152,7 +218,7 @@ class DriftReadingRepository implements ReadingRepository {
       if (row.status != ReadingStatus.inProgress.databaseValue) {
         throw ReadingNotInProgressException(readingId);
       }
-      _validateDateRange(row.startedAt, normalizedEnd);
+      _validateDateRange(row.startedAt!, normalizedEnd);
       _validateNotFuture(normalizedEnd);
 
       final now = _now();
@@ -161,6 +227,7 @@ class DriftReadingRepository implements ReadingRepository {
       )..where((reading) => reading.id.equals(readingId))).write(
         ReadingsCompanion(
           finishedAt: Value(normalizedEnd),
+          finishedPrecision: const Value('day'),
           status: Value(ReadingStatus.abandoned.databaseValue),
           ratingHalfStars: const Value(null),
           updatedAt: Value(now),
@@ -223,6 +290,7 @@ class DriftReadingRepository implements ReadingRepository {
             r.copy_id,
             r.started_at,
             r.finished_at,
+            r.finished_precision,
             r.status,
             r.rating_half_stars,
             r.created_at,
@@ -258,7 +326,8 @@ class DriftReadingRepository implements ReadingRepository {
             LIMIT 1
           )
           WHERE r.work_id = ? AND r.deleted_at IS NULL
-          ORDER BY r.started_at DESC, r.created_at DESC, r.id DESC
+          ORDER BY COALESCE(r.started_at, r.finished_at) DESC,
+                   r.created_at DESC, r.id DESC
           ''',
           variables: [Variable.withString(workId)],
           readsFrom: {
@@ -277,8 +346,11 @@ class DriftReadingRepository implements ReadingRepository {
                     id: row.read<String>('id'),
                     workId: row.read<String>('work_id'),
                     copyId: row.read<String?>('copy_id'),
-                    startedOn: row.read<DateTime>('started_at').toUtc(),
-                    finishedOn: row.read<DateTime?>('finished_at')?.toUtc(),
+                    startedOn: row.read<DateTime?>('started_at')?.toUtc(),
+                    finishedOn: _mapFinishedOn(
+                      row.read<DateTime?>('finished_at'),
+                      row.read<String?>('finished_precision'),
+                    ),
                     status: ReadingStatus.fromDatabaseValue(
                       row.read<String>('status'),
                     ),
@@ -353,8 +425,13 @@ class DriftReadingRepository implements ReadingRepository {
     id: row.id,
     workId: row.workId,
     copyId: row.copyId,
-    startedOn: row.startedAt.toUtc(),
-    finishedOn: row.finishedAt?.toUtc(),
+    startedOn: row.startedAt?.toUtc(),
+    finishedOn: row.finishedAt == null
+        ? null
+        : PartialDate.fromStorage(
+            row.finishedAt!.toUtc(),
+            row.finishedPrecision!,
+          ),
     status: ReadingStatus.fromDatabaseValue(row.status),
     ratingHalfStars: row.ratingHalfStars,
     createdAt: row.createdAt.toUtc(),
@@ -391,6 +468,13 @@ class DriftReadingRepository implements ReadingRepository {
 
   DateTime _calendarDate(DateTime value) =>
       DateTime.utc(value.year, value.month, value.day);
+
+  PartialDate? _mapFinishedOn(DateTime? date, String? precision) {
+    if (date == null) {
+      return null;
+    }
+    return PartialDate.fromStorage(date.toUtc(), precision!);
+  }
 
   DateTime _today() {
     final now = _clock();

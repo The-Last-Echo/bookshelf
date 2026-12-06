@@ -1,9 +1,11 @@
 import 'package:bookshelf/core/providers.dart';
 import 'package:bookshelf/core/strings.dart';
 import 'package:bookshelf/data/database/app_database.dart';
+import 'package:bookshelf/data/repositories/drift_reading_repository.dart';
 import 'package:bookshelf/data/repositories/drift_work_repository.dart';
 import 'package:bookshelf/domain/models/copy.dart';
 import 'package:bookshelf/domain/models/edition.dart';
+import 'package:bookshelf/domain/partial_date.dart';
 import 'package:bookshelf/features/reading/half_star_rating_selector.dart';
 import 'package:bookshelf/main.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -59,6 +61,21 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Future<void> selectMarkReadPrecision(
+    WidgetTester tester,
+    String precision,
+  ) async {
+    await tester.tap(find.byKey(const ValueKey('mark-read-precision')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(precision).last);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> confirmMarkAsRead(WidgetTester tester) async {
+    await tester.tap(find.text(Strings.confirm).last);
+    await tester.pumpAndSettle();
+  }
+
   Future<void> finishReading(
     WidgetTester tester, {
     int? ratingHalfStars,
@@ -99,7 +116,10 @@ void main() {
 
     await startReading(tester);
 
-    expect(find.text(Strings.readingInProgress), findsWidgets);
+    expect(
+      find.byKey(const ValueKey('reading-in-progress-status')),
+      findsOneWidget,
+    );
     expect(find.byKey(const ValueKey('reading-update-page')), findsOneWidget);
   });
 
@@ -197,7 +217,10 @@ void main() {
     await tester.tap(find.text(Strings.confirm).last);
     await tester.pumpAndSettle();
 
-    expect(find.text(Strings.readingInProgress), findsWidgets);
+    expect(
+      find.byKey(const ValueKey('reading-in-progress-status')),
+      findsOneWidget,
+    );
     expect(find.text(Strings.readingAbandoned), findsOneWidget);
     expect(find.text(Strings.readingHistory), findsOneWidget);
     final newer = tester.getTopLeft(find.text('Début : 7 décembre 2026'));
@@ -244,7 +267,10 @@ void main() {
       expect(find.text(Strings.startReading), findsOneWidget);
       await startReading(tester);
       expect(await database.select(database.readings).get(), hasLength(2));
-      expect(find.text(Strings.readingInProgress), findsWidgets);
+      expect(
+        find.byKey(const ValueKey('reading-in-progress-status')),
+        findsOneWidget,
+      );
     },
   );
 
@@ -258,13 +284,144 @@ void main() {
     expect(find.text('décembre 2026'), findsOneWidget);
   });
 
+  readingWidgetTest('marks a book as read with an unknown date and rereads', (
+    tester,
+  ) async {
+    await pumpBook(tester);
+    await tester.tap(find.byKey(const ValueKey('reading-mark-as-read')));
+    await tester.pumpAndSettle();
+    expect(find.text(Strings.unknownPrecision), findsOneWidget);
+    await confirmMarkAsRead(tester);
+
+    final reading = await database.select(database.readings).getSingle();
+    expect(reading.status, 'finished');
+    expect(reading.startedAt, isNull);
+    expect(reading.finishedAt, isNull);
+    expect(reading.finishedPrecision, isNull);
+    expect(
+      find.text('${Strings.readingFinishedOn} : ${Strings.unknownDate}'),
+      findsOneWidget,
+    );
+    expect(find.text(Strings.reread), findsOneWidget);
+
+    await tester.tap(find.text(Strings.reread));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(Strings.confirm).last);
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('reading-in-progress-status')),
+      findsOneWidget,
+    );
+    expect(await database.select(database.readings).get(), hasLength(2));
+  });
+
+  readingWidgetTest('marks a book as read with a year and half-star rating', (
+    tester,
+  ) async {
+    await pumpBook(tester);
+    await tester.tap(find.byKey(const ValueKey('reading-mark-as-read')));
+    await tester.pumpAndSettle();
+    await selectMarkReadPrecision(tester, Strings.yearPrecision);
+    await tester.tap(find.byKey(const ValueKey('rating-half-left-4')));
+    await confirmMarkAsRead(tester);
+
+    final reading = await database.select(database.readings).getSingle();
+    expect(reading.finishedAt, DateTime.utc(2026, 1, 1));
+    expect(reading.finishedPrecision, 'year');
+    expect(reading.ratingHalfStars, 9);
+    expect(find.text('${Strings.readingFinishedOn} : 2026'), findsOneWidget);
+    expect(find.text(Strings.ratingLabel(9)), findsNWidgets(2));
+  });
+
+  readingWidgetTest('marks a book as read with a month', (tester) async {
+    await pumpBook(tester);
+    await tester.tap(find.byKey(const ValueKey('reading-mark-as-read')));
+    await tester.pumpAndSettle();
+    await selectMarkReadPrecision(tester, Strings.monthPrecision);
+    await confirmMarkAsRead(tester);
+
+    final reading = await database.select(database.readings).getSingle();
+    expect(reading.finishedAt, DateTime.utc(2026, 12, 1));
+    expect(reading.finishedPrecision, 'month');
+    expect(
+      find.text('${Strings.readingFinishedOn} : décembre 2026'),
+      findsOneWidget,
+    );
+  });
+
+  readingWidgetTest('marks a book as read with a day', (tester) async {
+    await pumpBook(tester);
+    await tester.tap(find.byKey(const ValueKey('reading-mark-as-read')));
+    await tester.pumpAndSettle();
+    await selectMarkReadPrecision(tester, Strings.dayPrecision);
+    await confirmMarkAsRead(tester);
+
+    final reading = await database.select(database.readings).getSingle();
+    expect(reading.finishedAt, DateTime.utc(2026, 12, 6));
+    expect(reading.finishedPrecision, 'day');
+    expect(
+      find.text('${Strings.readingFinishedOn} : 6 décembre 2026'),
+      findsOneWidget,
+    );
+  });
+
+  readingWidgetTest('history formats all partial date precisions', (
+    tester,
+  ) async {
+    await pumpBook(tester);
+    final workId = (await database.select(database.works).getSingle()).id;
+    final repository = DriftReadingRepository(database, clock: () => now);
+    await repository.markAsRead(
+      workId,
+      finishedOn: PartialDate(year: 2026, month: 12, day: 6),
+    );
+    await repository.markAsRead(
+      workId,
+      finishedOn: PartialDate(year: 2026, month: 12),
+    );
+    await repository.markAsRead(workId, finishedOn: PartialDate(year: 2026));
+    await repository.markAsRead(workId);
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('${Strings.readingFinishedOn} : 6 décembre 2026'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('${Strings.readingFinishedOn} : décembre 2026'),
+      findsOneWidget,
+    );
+    expect(find.text('${Strings.readingFinishedOn} : 2026'), findsOneWidget);
+    expect(
+      find.text('${Strings.readingFinishedOn} : ${Strings.unknownDate}'),
+      findsOneWidget,
+    );
+  });
+
+  readingWidgetTest('year selection does not offer a future year', (
+    tester,
+  ) async {
+    await pumpBook(tester);
+    await tester.tap(find.byKey(const ValueKey('reading-mark-as-read')));
+    await tester.pumpAndSettle();
+    await selectMarkReadPrecision(tester, Strings.yearPrecision);
+    await tester.tap(find.byKey(const ValueKey('mark-read-year')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('2027'), findsNothing);
+    expect(find.text('2026'), findsWidgets);
+  });
+
   readingWidgetTest('a borrowed copy can be used to start a reading', (
     tester,
   ) async {
     await pumpBook(tester, pageCount: 120, ownership: 'borrowed');
     await startReading(tester);
 
-    expect(find.text(Strings.readingInProgress), findsWidgets);
+    expect(
+      find.byKey(const ValueKey('reading-in-progress-status')),
+      findsOneWidget,
+    );
     expect(await database.select(database.readings).get(), hasLength(1));
   });
 
@@ -272,7 +429,10 @@ void main() {
     await pumpBook(tester);
     await startReading(tester);
 
-    expect(find.text(Strings.readingInProgress), findsWidgets);
+    expect(
+      find.byKey(const ValueKey('reading-in-progress-status')),
+      findsOneWidget,
+    );
     expect(
       (await database.select(database.readings).getSingle()).copyId,
       isNull,

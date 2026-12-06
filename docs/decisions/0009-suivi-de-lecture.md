@@ -42,8 +42,9 @@ colonne ni table.
 - Les dates de début et de fin ne peuvent pas être dans le futur ; la date de
   fin ne peut pas précéder celle du début.
 
-## Limite connue
+## Limite levée par l'ADR 0011
 
-Le schéma actuel rend `started_at` obligatoire. Il n'est donc pas possible de
-représenter une lecture dont la date de début est inconnue sans faire évoluer
-le schéma ; cette évolution est hors de portée de cette décision.
+La migration v3 décrite par l'ADR 0011 rend `started_at` facultatif et ajoute
+la précision de `finished_at`. Une lecture terminée peut ainsi être enregistrée
+sans date de début et avec une date de fin inconnue, annuelle, mensuelle ou
+quotidienne.

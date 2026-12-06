@@ -5,6 +5,7 @@ import '../../core/providers.dart';
 import '../../core/strings.dart';
 import '../../domain/models/reading.dart';
 import '../../domain/models/reading_with_progress.dart';
+import '../../domain/partial_date.dart';
 import '../../domain/repositories/reading_errors.dart';
 import 'half_star_rating_selector.dart';
 
@@ -56,7 +57,7 @@ class _ReadingContent extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (activeReading == null)
+        if (activeReading == null) ...[
           FilledButton.icon(
             key: const ValueKey('reading-start'),
             onPressed: () => _startReading(context, ref),
@@ -64,8 +65,15 @@ class _ReadingContent extends ConsumerWidget {
             label: Text(
               readings.isEmpty ? Strings.startReading : Strings.reread,
             ),
-          )
-        else
+          ),
+          if (readings.isEmpty)
+            OutlinedButton.icon(
+              key: const ValueKey('reading-mark-as-read'),
+              onPressed: () => _markAsRead(context, ref),
+              icon: const Icon(Icons.check_circle_outline),
+              label: const Text(Strings.markAsRead),
+            ),
+        ] else
           _InProgressReading(
             reading: activeReading,
             onUpdatePage: () => _updatePage(context, ref, activeReading),
@@ -115,6 +123,31 @@ class _ReadingContent extends ConsumerWidget {
     }
   }
 
+  Future<void> _markAsRead(BuildContext context, WidgetRef ref) async {
+    final today = _calendarToday(ref.read(clockProvider)());
+    final result = await showDialog<_MarkAsReadResult>(
+      context: context,
+      builder: (context) => _MarkAsReadDialog(today: today),
+    );
+    if (result == null || !context.mounted) {
+      return;
+    }
+
+    try {
+      await ref
+          .read(readingRepositoryProvider)
+          .markAsRead(
+            workId,
+            finishedOn: result.finishedOn,
+            ratingHalfStars: result.ratingHalfStars,
+          );
+    } on Object catch (error) {
+      if (context.mounted) {
+        _showReadingError(context, error);
+      }
+    }
+  }
+
   Future<void> _updatePage(
     BuildContext context,
     WidgetRef ref,
@@ -150,8 +183,10 @@ class _ReadingContent extends ConsumerWidget {
     final today = _calendarToday(ref.read(clockProvider)());
     final result = await showDialog<_FinishReadingResult>(
       context: context,
-      builder: (context) =>
-          _FinishReadingDialog(today: today, startedOn: item.reading.startedOn),
+      builder: (context) => _FinishReadingDialog(
+        today: today,
+        startedOn: item.reading.startedOn!,
+      ),
     );
     if (result == null || !context.mounted) {
       return;
@@ -298,7 +333,10 @@ class _InProgressReading extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(Strings.readingInProgress),
+        Text(
+          Strings.readingInProgress,
+          key: const ValueKey('reading-in-progress-status'),
+        ),
         if (knownPageCount != null) ...[
           const SizedBox(height: 8),
           LinearProgressIndicator(value: value),
@@ -376,12 +414,13 @@ class _ReadingHistoryItem extends StatelessWidget {
                 ),
               ],
             ),
-            Text(
-              '${Strings.readingStartedOn} : ${Strings.formatDate(reading.startedOn)}',
-            ),
-            if (reading.finishedOn != null)
+            if (reading.startedOn != null)
               Text(
-                '${Strings.readingFinishedOn} : ${Strings.formatDate(reading.finishedOn!)}',
+                '${Strings.readingStartedOn} : ${Strings.formatDate(reading.startedOn!)}',
+              ),
+            if (reading.status != ReadingStatus.inProgress)
+              Text(
+                '${Strings.readingFinishedOn} : ${Strings.formatPartialDate(reading.finishedOn)}',
               ),
             if (item.latestProgress != null)
               Text('${Strings.lastPage} : ${item.latestProgress!.currentPage}'),
@@ -399,6 +438,188 @@ class _ReadingHistoryItem extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+enum _MarkAsReadPrecision { unknown, year, month, day }
+
+class _MarkAsReadResult {
+  const _MarkAsReadResult(this.finishedOn, this.ratingHalfStars);
+
+  final PartialDate? finishedOn;
+  final int? ratingHalfStars;
+}
+
+class _MarkAsReadDialog extends StatefulWidget {
+  const _MarkAsReadDialog({required this.today});
+
+  final DateTime today;
+
+  @override
+  State<_MarkAsReadDialog> createState() => _MarkAsReadDialogState();
+}
+
+class _MarkAsReadDialogState extends State<_MarkAsReadDialog> {
+  _MarkAsReadPrecision _precision = _MarkAsReadPrecision.unknown;
+  late int _year = widget.today.year;
+  late int _month = widget.today.month;
+  late DateTime _day = widget.today;
+  int? _ratingHalfStars;
+
+  List<int> get _availableMonths => [
+    for (var month = 1; month <= 12; month++)
+      if (_year < widget.today.year || month <= widget.today.month) month,
+  ];
+
+  Future<void> _selectDay() async {
+    final selected = await showDatePicker(
+      context: context,
+      initialDate: _day,
+      firstDate: DateTime(1900),
+      lastDate: widget.today,
+      helpText: Strings.readingDatePickerHelp,
+      cancelText: Strings.cancel,
+      confirmText: Strings.confirm,
+    );
+    if (selected != null && mounted) {
+      setState(() {
+        _day = selected;
+        _year = selected.year;
+        _month = selected.month;
+      });
+    }
+  }
+
+  PartialDate? _finishedOn() => switch (_precision) {
+    _MarkAsReadPrecision.unknown => null,
+    _MarkAsReadPrecision.year => PartialDate(year: _year),
+    _MarkAsReadPrecision.month => PartialDate(year: _year, month: _month),
+    _MarkAsReadPrecision.day => PartialDate(
+      year: _day.year,
+      month: _day.month,
+      day: _day.day,
+    ),
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final years = [
+      for (var year = widget.today.year; year >= 1900; year--) year,
+    ];
+    final months = _availableMonths;
+    return AlertDialog(
+      title: const Text(Strings.markAsRead),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            DropdownButtonFormField<_MarkAsReadPrecision>(
+              key: const ValueKey('mark-read-precision'),
+              initialValue: _precision,
+              decoration: const InputDecoration(
+                labelText: Strings.finishDatePrecision,
+              ),
+              items: [
+                for (final precision in _MarkAsReadPrecision.values)
+                  DropdownMenuItem(
+                    value: precision,
+                    child: Text(switch (precision) {
+                      _MarkAsReadPrecision.unknown => Strings.unknownPrecision,
+                      _MarkAsReadPrecision.year => Strings.yearPrecision,
+                      _MarkAsReadPrecision.month => Strings.monthPrecision,
+                      _MarkAsReadPrecision.day => Strings.dayPrecision,
+                    }),
+                  ),
+              ],
+              onChanged: (value) {
+                if (value != null) {
+                  setState(() {
+                    _precision = value;
+                  });
+                }
+              },
+            ),
+            if (_precision == _MarkAsReadPrecision.year ||
+                _precision == _MarkAsReadPrecision.month)
+              DropdownButtonFormField<int>(
+                key: const ValueKey('mark-read-year'),
+                initialValue: _year,
+                decoration: const InputDecoration(labelText: Strings.year),
+                items: [
+                  for (final year in years)
+                    DropdownMenuItem(value: year, child: Text('$year')),
+                ],
+                onChanged: (value) {
+                  if (value != null) {
+                    setState(() {
+                      _year = value;
+                      if (_year == widget.today.year &&
+                          _month > widget.today.month) {
+                        _month = widget.today.month;
+                      }
+                    });
+                  }
+                },
+              ),
+            if (_precision == _MarkAsReadPrecision.month)
+              DropdownButtonFormField<int>(
+                key: const ValueKey('mark-read-month'),
+                initialValue: _month,
+                decoration: const InputDecoration(labelText: Strings.month),
+                items: [
+                  for (final month in months)
+                    DropdownMenuItem(
+                      value: month,
+                      child: Text(Strings.months[month - 1]),
+                    ),
+                ],
+                onChanged: (value) {
+                  if (value != null) {
+                    setState(() {
+                      _month = value;
+                    });
+                  }
+                },
+              ),
+            if (_precision == _MarkAsReadPrecision.day)
+              ListTile(
+                key: const ValueKey('mark-read-day'),
+                contentPadding: EdgeInsets.zero,
+                title: const Text(Strings.dayPrecision),
+                subtitle: Text(Strings.formatDate(_day)),
+                onTap: _selectDay,
+              ),
+            const SizedBox(height: 8),
+            const Text(Strings.optionalRating),
+            HalfStarRatingSelector(
+              ratingHalfStars: _ratingHalfStars,
+              onChanged: (value) => setState(() {
+                _ratingHalfStars = value;
+              }),
+              onClear: _ratingHalfStars == null
+                  ? null
+                  : () => setState(() {
+                      _ratingHalfStars = null;
+                    }),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text(Strings.cancel),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(
+            context,
+            _MarkAsReadResult(_finishedOn(), _ratingHalfStars),
+          ),
+          child: const Text(Strings.confirm),
+        ),
+      ],
     );
   }
 }
@@ -677,20 +898,9 @@ class _EditRatingDialogState extends State<_EditRatingDialog> {
 }
 
 List<ReadingWithProgress> _newestFirst(List<ReadingWithProgress> readings) {
-  return [...readings]..sort((left, right) {
-    final startOrder = right.reading.startedOn.compareTo(
-      left.reading.startedOn,
-    );
-    if (startOrder != 0) {
-      return startOrder;
-    }
-    final createdOrder = right.reading.createdAt.compareTo(
-      left.reading.createdAt,
-    );
-    return createdOrder != 0
-        ? createdOrder
-        : right.reading.id.compareTo(left.reading.id);
-  });
+  return [...readings]..sort(
+    (left, right) => compareReadingsNewestFirst(left.reading, right.reading),
+  );
 }
 
 String _statusLabel(ReadingStatus status) => switch (status) {

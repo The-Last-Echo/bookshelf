@@ -1,9 +1,17 @@
+import '../partial_date.dart';
 import '../models/reading.dart';
 import '../models/reading_progress_entry.dart';
 import '../models/reading_with_progress.dart';
 
 abstract interface class ReadingRepository {
   Future<Reading> startReading(String workId, DateTime startedOn);
+
+  Future<Reading> markAsRead(
+    String workId, {
+    PartialDate? finishedOn,
+    DateTime? startedOn,
+    int? ratingHalfStars,
+  });
 
   Future<ReadingProgressEntry> recordProgress(
     String readingId,

@@ -1,3 +1,5 @@
+import '../domain/partial_date.dart';
+
 class Strings {
   static const months = [
     'janvier',
@@ -16,6 +18,17 @@ class Strings {
 
   static String formatDate(DateTime date) =>
       '${date.day} ${months[date.month - 1]} ${date.year}';
+
+  static String formatPartialDate(PartialDate? date) {
+    if (date == null) {
+      return unknownDate;
+    }
+    return switch (date.precision) {
+      PartialDatePrecision.day => formatDate(date.storedDate),
+      PartialDatePrecision.month => '${months[date.month! - 1]} ${date.year}',
+      PartialDatePrecision.year => date.year.toString(),
+    };
+  }
 
   static String formatRating(int halfStars) =>
       halfStars.isEven ? '${halfStars ~/ 2}' : '${halfStars ~/ 2},5';
@@ -90,6 +103,7 @@ class Strings {
 
   static const reading = 'Lecture';
   static const startReading = 'Commencer la lecture';
+  static const markAsRead = 'Marquer comme lu';
   static const reread = 'Relire';
   static const startReadingDialogTitle = 'Commencer une lecture';
   static const startDate = 'Date de début';
@@ -113,6 +127,14 @@ class Strings {
   static const readingAbandoned = 'Abandonnée';
   static const readingStartedOn = 'Début';
   static const readingFinishedOn = 'Fin';
+  static const unknownDate = 'Date inconnue';
+  static const finishDatePrecision = 'Précision de la date de fin';
+  static const unknownPrecision = 'Inconnue';
+  static const yearPrecision = 'Année';
+  static const monthPrecision = 'Mois';
+  static const dayPrecision = 'Jour';
+  static const year = 'Année';
+  static const month = 'Mois';
   static const lastPage = 'Dernière page';
   static const noPageRecorded = 'Aucune page enregistrée';
   static const pageNumberRequired = 'Saisissez un numéro de page valide.';

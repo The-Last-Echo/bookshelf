@@ -41,22 +41,25 @@ que le titre, le nom, le statut ou la date de début d'une lecture.
 
 ## Vérification de migration
 
-Avec `drift_schema_v1.json` et `drift_schema_v2.json` à jour, régénérer les
-fichiers du vérificateur avec :
+Avec les exports de schéma à jour, régénérer les fichiers du vérificateur avec :
 
 ```sh
 dart run drift_dev schema generate drift_schemas/ test/data/database/generated_migrations/
 ```
 
-La génération actuelle requiert les ajustements manuels suivants, à refaire
-après chaque régénération :
+Avec drift_dev 2.34.6, la génération requiert les ajustements manuels suivants,
+à refaire après chaque régénération et pour chaque snapshot de version (`v1`,
+`v2`, `v3`, etc.) :
 
-- Dans `schema_v1.dart` et `schema_v2.dart`, renommer le getter généré `text`
-  de `Quotes` en `quoteText` et celui de `Notes` en `noteText`, puis utiliser
-  ces noms dans leurs listes `$columns`. Le nom SQL reste `text`.
-- Dans les deux fichiers de version, typer chaque mixin `TableInfo` avec
-  `TableInfo<NomDeTable, dynamic>` et utiliser le paramètre super pour les
-  constructeurs `DatabaseAtV1` et `DatabaseAtV2`.
+- Renommer le getter généré `text` de `Quotes` en `quoteText` et celui de
+  `Notes` en `noteText`, puis utiliser ces noms dans leurs listes `$columns`.
+  Le nom SQL reste `text`.
+- Typer chaque mixin `TableInfo` avec `TableInfo<NomDeTable, dynamic>` et
+  utiliser le paramètre super pour le constructeur `DatabaseAtV<version>`.
 - Dans les trois fichiers générés, retirer la directive
   `ignore_for_file: type=lint,unused_import`. Dans `schema.dart`, retirer aussi
-  le `const` redondant de la liste `versions`.
+  le `const` redondant de la liste `versions`. Ajouter l'import et le cas de
+  création de la nouvelle version au helper `GeneratedHelper`.
+
+L'export `drift_schema_v3.json` et le snapshot `schema_v3.dart` appliquent ces
+mêmes ajustements pour la migration v2 vers v3.

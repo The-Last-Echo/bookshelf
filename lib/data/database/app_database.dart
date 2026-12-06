@@ -45,7 +45,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting() : super(NativeDatabase.memory());
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -91,6 +91,20 @@ class AppDatabase extends _$AppDatabase {
               ),
               copies.condition: CustomExpression<String>(
                 "NULLIF(condition, '')",
+              ),
+            },
+          ),
+        );
+        await customStatement('PRAGMA foreign_keys = ON');
+      }
+      if (from < 3) {
+        await customStatement('PRAGMA foreign_keys = OFF');
+        await m.alterTable(
+          TableMigration(
+            readings,
+            columnTransformer: {
+              readings.finishedPrecision: CustomExpression<String>(
+                "CASE WHEN finished_at IS NOT NULL THEN 'day' ELSE NULL END",
               ),
             },
           ),
