@@ -62,4 +62,5 @@ class Strings {
   static const restoreFailed = 'Impossible de restaurer le livre.';
   static const isbnLabel = 'ISBN';
   static const pageCountLabel = 'Pages';
+  static const purchasedOn = 'Acheté le';
 }

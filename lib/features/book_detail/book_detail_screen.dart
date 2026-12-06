@@ -46,6 +46,8 @@ class BookDetailScreen extends ConsumerWidget {
       messenger.showSnackBar(
         SnackBar(
           content: const Text(Strings.bookDeleted),
+          duration: const Duration(seconds: 6),
+          persist: false,
           action: SnackBarAction(
             label: Strings.cancel,
             onPressed: () async {
@@ -152,14 +154,17 @@ class _WorkDetailBody extends StatelessWidget {
         Text(work.title, style: Theme.of(context).textTheme.headlineSmall),
         if (work.authors.isNotEmpty) ...[
           const SizedBox(height: 12),
+          Text(Strings.authors, style: Theme.of(context).textTheme.titleMedium),
           for (final author in work.authors) Text('• ${author.name}'),
         ],
         if (work.genres.isNotEmpty) ...[
           const SizedBox(height: 8),
+          Text(Strings.genres, style: Theme.of(context).textTheme.titleMedium),
           for (final genre in work.genres) Text('• ${genre.name}'),
         ],
-        if (work.summary != null && work.summary!.isNotEmpty) ...[
+        if (work.summary != null && work.summary!.trim().isNotEmpty) ...[
           const SizedBox(height: 16),
+          Text(Strings.summary, style: Theme.of(context).textTheme.titleMedium),
           Text(work.summary!),
         ],
         const SizedBox(height: 24),
@@ -237,7 +242,7 @@ class _CopyDetails extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (copy.purchaseDate != null)
-          _OptionalValue(Strings.purchaseDate, _dateLabel(copy.purchaseDate!)),
+          _OptionalValue(Strings.purchasedOn, _dateLabel(copy.purchaseDate!)),
         if (copy.purchasePriceCents != null)
           _OptionalValue(Strings.price, _formatPrice(copy.purchasePriceCents!)),
         _OptionalValue(Strings.purchasePlace, copy.purchasePlace),
@@ -254,12 +259,12 @@ class _OptionalValue extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (value == null || value!.isEmpty) {
+    if (value == null || value!.trim().isEmpty) {
       return const SizedBox.shrink();
     }
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
-      child: Text('$label : $value'),
+      child: Text('$label : ${value!.trim()}'),
     );
   }
 }

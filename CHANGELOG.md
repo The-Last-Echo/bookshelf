@@ -17,6 +17,8 @@
 
 - Les livres peuvent être modifiés depuis leur fiche et leur suppression peut
   être annulée depuis le message de confirmation.
+- La fiche d’un livre affiche un libellé pour chaque information renseignée ;
+  le message de suppression disparaît automatiquement après six secondes.
 
 ## 0.1.0
 

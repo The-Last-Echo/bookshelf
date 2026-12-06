@@ -184,7 +184,7 @@ void main() {
       title: 'Fiche à ouvrir',
       authors: ['Un auteur'],
       genres: ['Roman'],
-      summary: 'Résumé',
+      summary: 'Un résumé de test',
     );
     await pumpApp(tester);
 
@@ -194,7 +194,8 @@ void main() {
     expect(find.text(Strings.bookDetail), findsOneWidget);
     expect(find.text('• Un auteur'), findsOneWidget);
     expect(find.text('• Roman'), findsOneWidget);
-    expect(find.text('Résumé'), findsOneWidget);
+    expect(find.text(Strings.summary), findsOneWidget);
+    expect(find.text('Un résumé de test'), findsOneWidget);
   });
 
   bookshelfWidgetTest('title-only detail does not show zero values', (
@@ -209,6 +210,77 @@ void main() {
     expect(find.text('0'), findsNothing);
     expect(find.text('${Strings.pageCountLabel} :'), findsNothing);
     expect(find.text('${Strings.price} :'), findsNothing);
+  });
+
+  bookshelfWidgetTest('complete book detail labels every populated field', (
+    WidgetTester tester,
+  ) async {
+    final work = await DriftWorkRepository(database).createWork(
+      title: 'Livre complet',
+      authors: ['Auteur'],
+      genres: ['Roman'],
+      summary: 'Résumé renseigné',
+      edition: const EditionDraft(
+        isbn: '9780306406157',
+        publisher: 'Éditeur',
+        pageCount: 250,
+        language: 'Français',
+      ),
+      copy: CopyDraft(
+        ownership: 'owned',
+        purchaseDate: DateTime.utc(2026, 1, 2),
+        purchasePriceCents: 1250,
+        purchasePlace: 'Librairie',
+      ),
+    );
+    await pumpApp(tester);
+    await tester.tap(find.text(work.title));
+    await tester.pumpAndSettle();
+
+    expect(find.text(Strings.authors), findsOneWidget);
+    expect(find.text(Strings.genres), findsOneWidget);
+    expect(find.text(Strings.summary), findsOneWidget);
+    expect(find.text('${Strings.isbnLabel} : 9780306406157'), findsOneWidget);
+    expect(find.text('${Strings.publisher} : Éditeur'), findsOneWidget);
+    expect(find.text('${Strings.pageCountLabel} : 250'), findsOneWidget);
+    expect(find.text('${Strings.language} : Français'), findsOneWidget);
+    expect(find.text('${Strings.purchasedOn} : 02/01/2026'), findsOneWidget);
+    expect(find.text('${Strings.price} : 12,50 €'), findsOneWidget);
+    expect(find.text('${Strings.purchasePlace} : Librairie'), findsOneWidget);
+  });
+
+  bookshelfWidgetTest('title-only detail shows no information labels', (
+    WidgetTester tester,
+  ) async {
+    final work = await DriftWorkRepository(database).createWork(
+      title: 'Titre seulement',
+      authors: [],
+      genres: [],
+      summary: null,
+    );
+    await pumpApp(tester);
+    await tester.tap(find.text(work.title));
+    await tester.pumpAndSettle();
+
+    for (final label in [
+      Strings.authors,
+      Strings.genres,
+      Strings.summary,
+      Strings.edition,
+      Strings.isbnLabel,
+      Strings.publisher,
+      Strings.pageCountLabel,
+      Strings.language,
+      Strings.purchasedOn,
+      Strings.price,
+      Strings.purchasePlace,
+    ]) {
+      expect(
+        find.text(label),
+        findsNothing,
+        reason: 'Unexpected label: $label',
+      );
+    }
   });
 
   bookshelfWidgetTest('editing a title updates the library item', (
@@ -264,6 +336,31 @@ void main() {
       );
     },
   );
+
+  bookshelfWidgetTest('deleted-book message disappears after six seconds', (
+    WidgetTester tester,
+  ) async {
+    final work = await DriftWorkRepository(database).createWork(
+      title: 'Livre supprimé après délai',
+      authors: [],
+      genres: [],
+      summary: null,
+    );
+    await pumpApp(tester);
+    await tester.tap(find.text(work.title));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip(Strings.deleteBook));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(Strings.deleteBook).last);
+    await tester.pumpAndSettle();
+
+    expect(find.text(Strings.bookDeleted), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    expect(find.text(Strings.bookDeleted), findsOneWidget);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text(Strings.bookDeleted), findsNothing);
+  });
 
   bookshelfWidgetTest('a second copy can be added from the detail', (
     WidgetTester tester,
