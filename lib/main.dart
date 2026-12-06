@@ -6,6 +6,7 @@ import 'core/strings.dart';
 import 'features/add_book/add_book_screen.dart';
 import 'features/book_detail/book_detail_screen.dart';
 import 'features/library/library_screen.dart';
+import 'features/library/collections_screen.dart';
 
 void main() {
   runApp(const ProviderScope(child: BookshelfApp()));
@@ -51,6 +52,18 @@ class _BookshelfAppState extends State<BookshelfApp> {
                 path: '/library',
                 builder: (context, state) => const LibraryScreen(),
                 routes: [
+                  GoRoute(
+                    path: 'collections',
+                    builder: (context, state) => const CollectionsScreen(),
+                    routes: [
+                      GoRoute(
+                        path: ':collectionId',
+                        builder: (context, state) => CollectionDetailScreen(
+                          collectionId: state.pathParameters['collectionId']!,
+                        ),
+                      ),
+                    ],
+                  ),
                   GoRoute(
                     path: 'add',
                     builder: (context, state) => const AddBookScreen(),

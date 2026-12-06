@@ -15,11 +15,13 @@ class LibraryQuery {
     Set<LibraryStatus> statuses = const {},
     Set<LibraryPossessionFlag> possessionFlags = const {},
     Set<String> genreIds = const {},
+    Set<String> collectionIds = const {},
     this.minimumRatingHalfStars,
     this.sort = LibrarySort.titleAscending,
   }) : statuses = Set.unmodifiable(statuses),
        possessionFlags = Set.unmodifiable(possessionFlags),
-       genreIds = Set.unmodifiable(genreIds) {
+       genreIds = Set.unmodifiable(genreIds),
+       collectionIds = Set.unmodifiable(collectionIds) {
     if (minimumRatingHalfStars != null &&
         (minimumRatingHalfStars! < 1 || minimumRatingHalfStars! > 10)) {
       throw ArgumentError.value(
@@ -34,6 +36,7 @@ class LibraryQuery {
   final Set<LibraryStatus> statuses;
   final Set<LibraryPossessionFlag> possessionFlags;
   final Set<String> genreIds;
+  final Set<String> collectionIds;
   final int? minimumRatingHalfStars;
   final LibrarySort sort;
 
@@ -42,6 +45,7 @@ class LibraryQuery {
     Set<LibraryStatus>? statuses,
     Set<LibraryPossessionFlag>? possessionFlags,
     Set<String>? genreIds,
+    Set<String>? collectionIds,
     int? minimumRatingHalfStars,
     bool clearMinimumRating = false,
     LibrarySort? sort,
@@ -51,6 +55,7 @@ class LibraryQuery {
       statuses: statuses ?? this.statuses,
       possessionFlags: possessionFlags ?? this.possessionFlags,
       genreIds: genreIds ?? this.genreIds,
+      collectionIds: collectionIds ?? this.collectionIds,
       minimumRatingHalfStars: clearMinimumRating
           ? null
           : minimumRatingHalfStars ?? this.minimumRatingHalfStars,
@@ -74,6 +79,12 @@ List<LibraryItem> filterAndSortLibraryItems(
     }
     if (query.genreIds.isNotEmpty &&
         !item.genres.any((genre) => query.genreIds.contains(genre.id))) {
+      return false;
+    }
+    if (query.collectionIds.isNotEmpty &&
+        !item.collections.any(
+          (collection) => query.collectionIds.contains(collection.id),
+        )) {
       return false;
     }
     final minimumRating = query.minimumRatingHalfStars;

@@ -1,4 +1,5 @@
 import 'author.dart';
+import 'collection.dart';
 import 'genre.dart';
 import 'reading.dart';
 import 'work.dart';
@@ -57,9 +58,11 @@ class LibraryItem {
     this.nextDueOn,
     this.nextLentDueOn,
     this.nextBorrowedDueOn,
+    List<Collection> collections = const [],
   }) : authors = List.unmodifiable(authors),
        genres = List.unmodifiable(genres),
        isbns = List.unmodifiable(isbns),
+       collections = List.unmodifiable(collections),
        loanPersonNames = List.unmodifiable(loanPersonNames),
        lentPersonNames = List.unmodifiable(lentPersonNames),
        borrowedPersonNames = List.unmodifiable(borrowedPersonNames);
@@ -85,6 +88,7 @@ class LibraryItem {
   final DateTime? nextDueOn;
   final DateTime? nextLentDueOn;
   final DateTime? nextBorrowedDueOn;
+  final List<Collection> collections;
 
   bool hasPossessionFlag(LibraryPossessionFlag flag) => switch (flag) {
     LibraryPossessionFlag.possede => possede,

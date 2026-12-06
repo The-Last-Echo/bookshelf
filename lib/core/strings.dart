@@ -262,4 +262,31 @@ class Strings {
   static const invalidReadingPage = 'Le numéro de page est invalide.';
   static const readingNotFound = 'Cette lecture est introuvable.';
   static const readingLoadingFailed = 'Impossible de charger les lectures.';
+
+  static const collections = 'Collections';
+  static const createCollection = 'Créer une collection';
+  static const renameCollection = 'Renommer la collection';
+  static const deleteCollection = 'Supprimer la collection';
+  static const confirmDeleteCollection =
+      'Voulez-vous vraiment supprimer cette collection ?';
+  static const collectionDeleted = 'Collection supprimée';
+  static const collectionName = 'Nom de la collection';
+  static const collectionNameRequired =
+      'Le nom de la collection est obligatoire.';
+  static const collectionNameTooLong =
+      'Le nom de la collection ne peut pas dépasser 60 caractères.';
+  static const collectionNameAlreadyUsed = 'Une collection porte déjà ce nom.';
+  static const collectionNotFound = 'Cette collection est introuvable.';
+  static const collectionWorkNotFound = 'Ce livre est introuvable.';
+  static const collectionsLoadingFailed =
+      'Impossible de charger les collections.';
+  static const collectionOperationFailed =
+      'Impossible de modifier la collection.';
+  static const noCollections = 'Aucune collection pour le moment.';
+  static const noCollectionsAvailable = 'Aucune collection disponible.';
+  static const emptyCollection = 'Cette collection ne contient aucun livre.';
+  static const addToCollection = 'Ajouter à une collection';
+  static const createNewCollection = 'Nouvelle collection';
+  static const saveCollection = 'Enregistrer la collection';
+  static const noCollectionWorks = 'Aucun livre dans cette collection.';
 }

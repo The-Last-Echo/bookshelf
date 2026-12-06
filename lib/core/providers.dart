@@ -2,15 +2,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/database/app_database.dart';
 import '../data/repositories/drift_loan_repository.dart';
+import '../data/repositories/drift_collection_repository.dart';
 import '../data/repositories/drift_reading_repository.dart';
 import '../data/repositories/drift_work_repository.dart';
 import '../domain/models/library_item.dart';
 import '../domain/models/library_query.dart';
+import '../domain/models/collection.dart';
 import '../domain/models/loan.dart';
 import '../domain/models/reading_with_progress.dart';
 import '../domain/models/work.dart';
 import '../domain/models/work_detail.dart';
 import '../domain/repositories/loan_repository.dart';
+import '../domain/repositories/collection_repository.dart';
 import '../domain/repositories/reading_repository.dart';
 import '../domain/repositories/work_repository.dart';
 
@@ -42,6 +45,24 @@ final loanRepositoryProvider = Provider<LoanRepository>((ref) {
     clock: ref.watch(clockProvider),
   );
 });
+
+final collectionRepositoryProvider = Provider<CollectionRepository>((ref) {
+  return DriftCollectionRepository(
+    ref.watch(appDatabaseProvider),
+    clock: ref.watch(clockProvider),
+  );
+});
+
+final watchCollectionsProvider = StreamProvider<List<CollectionSummary>>((ref) {
+  return ref.watch(collectionRepositoryProvider).watchCollections();
+});
+
+final watchCollectionsForWorkProvider =
+    StreamProvider.family<List<Collection>, String>((ref, workId) {
+      return ref
+          .watch(collectionRepositoryProvider)
+          .watchCollectionsForWork(workId);
+    });
 
 final watchLoansForWorkProvider = StreamProvider.family<List<Loan>, String>((
   ref,

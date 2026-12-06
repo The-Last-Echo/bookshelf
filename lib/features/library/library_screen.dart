@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/providers.dart';
 import '../../core/strings.dart';
+import '../../domain/models/collection.dart';
 import '../../domain/models/library_item.dart';
 import '../../domain/models/library_query.dart';
 
@@ -41,6 +42,14 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text(Strings.library),
+        actions: [
+          IconButton(
+            key: const ValueKey('library-collections-button'),
+            tooltip: Strings.collections,
+            onPressed: () => context.push('/library/collections'),
+            icon: const Icon(Icons.collections_bookmark_outlined),
+          ),
+        ],
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(72),
           child: Padding(
@@ -62,61 +71,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
       ),
       body: Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-            child: Row(
-              children: [
-                OutlinedButton.icon(
-                  key: const ValueKey('library-filter-button'),
-                  onPressed: () => _showFilters(
-                    context,
-                    libraryItems.asData?.value ?? const [],
-                    query,
-                  ),
-                  icon: const Icon(Icons.filter_list),
-                  label: const Text(Strings.filterLibrary),
-                ),
-                const SizedBox(width: 8),
-                PopupMenuButton<LibrarySort>(
-                  key: const ValueKey('library-sort-button'),
-                  tooltip: Strings.sortLibrary,
-                  initialValue: query.sort,
-                  onSelected: (sort) => ref
-                      .read(libraryQueryProvider.notifier)
-                      .update(query.copyWith(sort: sort)),
-                  itemBuilder: (context) => [
-                    for (final sort in LibrarySort.values)
-                      PopupMenuItem(value: sort, child: Text(_sortLabel(sort))),
-                  ],
-                  child: const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.sort),
-                        SizedBox(width: 8),
-                        Text(Strings.sortLibrary),
-                      ],
-                    ),
-                  ),
-                ),
-                const Spacer(),
-                Text(
-                  Strings.libraryBookCount(
-                    libraryItems.asData?.value.length ?? 0,
-                  ),
-                  key: const ValueKey('library-book-count'),
-                ),
-              ],
-            ),
-          ),
-          if (_hasActiveFilters(query))
-            _ActiveFilterChips(
-              query: query,
-              items: libraryItems.asData?.value ?? const [],
-              onChanged: (next) =>
-                  ref.read(libraryQueryProvider.notifier).update(next),
-            ),
+          LibraryQueryControls(items: libraryItems.asData?.value ?? const []),
           Expanded(
             child: filteredItems.when(
               loading: () => const Center(
@@ -145,7 +100,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                 if (items.isEmpty) {
                   return _NoLibraryResults(onReset: _resetQuery);
                 }
-                return _LibraryList(items: items);
+                return LibraryItemList(items: items);
               },
             ),
           ),
@@ -159,26 +114,88 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     );
   }
 
-  Future<void> _showFilters(
-    BuildContext context,
-    List<LibraryItem> items,
-    LibraryQuery query,
-  ) {
-    return showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      builder: (context) => _LibraryFilterSheet(
-        items: items,
-        initialQuery: query,
-        onApply: (next) => ref.read(libraryQueryProvider.notifier).update(next),
-        onReset: _resetQuery,
-      ),
-    );
-  }
-
   void _resetQuery() {
     _searchController.clear();
     ref.read(libraryQueryProvider.notifier).reset();
+  }
+}
+
+class LibraryQueryControls extends ConsumerWidget {
+  const LibraryQueryControls({required this.items, super.key});
+
+  final List<LibraryItem> items;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final query = ref.watch(libraryQueryProvider);
+    final collections = ref.watch(watchCollectionsProvider);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+          child: Row(
+            children: [
+              OutlinedButton.icon(
+                key: const ValueKey('library-filter-button'),
+                onPressed: () => showModalBottomSheet<void>(
+                  context: context,
+                  isScrollControlled: true,
+                  builder: (context) => _LibraryFilterSheet(
+                    items: items,
+                    collections: collections.asData?.value ?? const [],
+                    initialQuery: query,
+                    onApply: (next) =>
+                        ref.read(libraryQueryProvider.notifier).update(next),
+                    onReset: () =>
+                        ref.read(libraryQueryProvider.notifier).reset(),
+                  ),
+                ),
+                icon: const Icon(Icons.filter_list),
+                label: const Text(Strings.filterLibrary),
+              ),
+              const SizedBox(width: 8),
+              PopupMenuButton<LibrarySort>(
+                key: const ValueKey('library-sort-button'),
+                tooltip: Strings.sortLibrary,
+                initialValue: query.sort,
+                onSelected: (sort) => ref
+                    .read(libraryQueryProvider.notifier)
+                    .update(query.copyWith(sort: sort)),
+                itemBuilder: (context) => [
+                  for (final sort in LibrarySort.values)
+                    PopupMenuItem(value: sort, child: Text(_sortLabel(sort))),
+                ],
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.sort),
+                      SizedBox(width: 8),
+                      Text(Strings.sortLibrary),
+                    ],
+                  ),
+                ),
+              ),
+              const Spacer(),
+              Text(
+                Strings.libraryBookCount(items.length),
+                key: const ValueKey('library-book-count'),
+              ),
+            ],
+          ),
+        ),
+        if (_hasActiveFilters(query))
+          _ActiveFilterChips(
+            query: query,
+            items: items,
+            collections: collections.asData?.value ?? const [],
+            onChanged: (next) =>
+                ref.read(libraryQueryProvider.notifier).update(next),
+          ),
+      ],
+    );
   }
 }
 
@@ -312,8 +329,8 @@ class _NoLibraryResults extends StatelessWidget {
   }
 }
 
-class _LibraryList extends StatelessWidget {
-  const _LibraryList({required this.items});
+class LibraryItemList extends StatelessWidget {
+  const LibraryItemList({required this.items, super.key});
 
   final List<LibraryItem> items;
 
@@ -406,11 +423,13 @@ class _ActiveFilterChips extends StatelessWidget {
   const _ActiveFilterChips({
     required this.query,
     required this.items,
+    required this.collections,
     required this.onChanged,
   });
 
   final LibraryQuery query;
   final List<LibraryItem> items;
+  final List<CollectionSummary> collections;
   final ValueChanged<LibraryQuery> onChanged;
 
   @override
@@ -418,6 +437,10 @@ class _ActiveFilterChips extends StatelessWidget {
     final genres = {
       for (final item in items)
         for (final genre in item.genres) genre.id: genre.name,
+    };
+    final collectionNames = {
+      for (final summary in collections)
+        summary.collection.id: summary.collection.name,
     };
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
@@ -444,6 +467,20 @@ class _ActiveFilterChips extends StatelessWidget {
                 onDeleted: () => onChanged(
                   query.copyWith(
                     genreIds: {...query.genreIds}..remove(genreId),
+                  ),
+                ),
+              ),
+            ),
+          for (final collectionId in query.collectionIds)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: InputChip(
+                key: ValueKey('active-collection-$collectionId'),
+                label: Text(collectionNames[collectionId] ?? collectionId),
+                onDeleted: () => onChanged(
+                  query.copyWith(
+                    collectionIds: {...query.collectionIds}
+                      ..remove(collectionId),
                   ),
                 ),
               ),
@@ -482,12 +519,14 @@ class _ActiveFilterChips extends StatelessWidget {
 class _LibraryFilterSheet extends StatefulWidget {
   const _LibraryFilterSheet({
     required this.items,
+    required this.collections,
     required this.initialQuery,
     required this.onApply,
     required this.onReset,
   });
 
   final List<LibraryItem> items;
+  final List<CollectionSummary> collections;
   final LibraryQuery initialQuery;
   final ValueChanged<LibraryQuery> onApply;
   final VoidCallback onReset;
@@ -502,6 +541,9 @@ class _LibraryFilterSheetState extends State<_LibraryFilterSheet> {
     ...widget.initialQuery.possessionFlags,
   };
   late final Set<String> _genreIds = {...widget.initialQuery.genreIds};
+  late final Set<String> _collectionIds = {
+    ...widget.initialQuery.collectionIds,
+  };
   late int? _minimumRating = widget.initialQuery.minimumRatingHalfStars;
 
   @override
@@ -616,6 +658,33 @@ class _LibraryFilterSheetState extends State<_LibraryFilterSheet> {
                           ),
                       ],
                     ),
+                    const SizedBox(height: 8),
+                    Text(Strings.collections),
+                    if (widget.collections.isEmpty)
+                      const Text(Strings.noCollectionsAvailable)
+                    else
+                      Wrap(
+                        spacing: 8,
+                        children: [
+                          for (final summary in widget.collections)
+                            FilterChip(
+                              key: ValueKey(
+                                'filter-collection-${summary.collection.id}',
+                              ),
+                              label: Text(summary.collection.name),
+                              selected: _collectionIds.contains(
+                                summary.collection.id,
+                              ),
+                              onSelected: (selected) => setState(() {
+                                if (selected) {
+                                  _collectionIds.add(summary.collection.id);
+                                } else {
+                                  _collectionIds.remove(summary.collection.id);
+                                }
+                              }),
+                            ),
+                        ],
+                      ),
                   ],
                 ),
               ),
@@ -641,6 +710,7 @@ class _LibraryFilterSheetState extends State<_LibraryFilterSheet> {
                         statuses: _statuses,
                         possessionFlags: _possessionFlags,
                         genreIds: _genreIds,
+                        collectionIds: _collectionIds,
                         minimumRatingHalfStars: _minimumRating,
                         sort: widget.initialQuery.sort,
                       ),
@@ -684,6 +754,7 @@ bool _hasActiveFilters(LibraryQuery query) =>
     query.statuses.isNotEmpty ||
     query.possessionFlags.isNotEmpty ||
     query.genreIds.isNotEmpty ||
+    query.collectionIds.isNotEmpty ||
     query.minimumRatingHalfStars != null;
 
 String _possessionLabel(LibraryPossessionFlag flag) => switch (flag) {

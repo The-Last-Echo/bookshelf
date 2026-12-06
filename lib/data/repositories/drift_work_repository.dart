@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 import '../../domain/isbn.dart';
 import '../../domain/models/author.dart';
 import '../../domain/models/copy.dart';
+import '../../domain/models/collection.dart';
 import '../../domain/models/edition.dart';
 import '../../domain/models/genre.dart';
 import '../../domain/models/library_item.dart';
@@ -180,6 +181,8 @@ class DriftWorkRepository implements WorkRepository {
             _database.readings,
             _database.readingProgress,
             _database.loans,
+            _database.collections,
+            _database.collectionWorks,
           },
         )
         .watch()
@@ -208,6 +211,22 @@ class DriftWorkRepository implements WorkRepository {
     final loanRows = await (_database.select(
       _database.loans,
     )..where((loan) => loan.deletedAt.isNull())).get();
+    final collectionRows = await (_database.select(
+      _database.collections,
+    )..where((collection) => collection.deletedAt.isNull())).get();
+    final collectionById = {
+      for (final row in collectionRows)
+        row.id: Collection(
+          id: row.id,
+          name: row.name,
+          createdAt: row.createdAt,
+          updatedAt: row.updatedAt,
+          deletedAt: row.deletedAt,
+        ),
+    };
+    final collectionLinks = await (_database.select(
+      _database.collectionWorks,
+    )..where((link) => link.deletedAt.isNull())).get();
     final loans = loanRows.map(_mapLoan).toList();
     final readingRows = await (_database.select(
       _database.readings,
@@ -225,6 +244,9 @@ class DriftWorkRepository implements WorkRepository {
     );
     final genreIdsByWork = _groupIdsByWork(
       genreLinks.map((link) => (link.workId, link.genreId)),
+    );
+    final collectionIdsByWork = _groupIdsByWork(
+      collectionLinks.map((link) => (link.workId, link.collectionId)),
     );
     final editionsByWork = <String, List<EditionRow>>{};
     final editionById = {
@@ -277,6 +299,15 @@ class DriftWorkRepository implements WorkRepository {
           .map((id) => genreById[id])
           .whereType<Genre>()
           .toList();
+      final collections =
+          (collectionIdsByWork[row.id] ?? const <String>[])
+              .map((id) => collectionById[id])
+              .whereType<Collection>()
+              .toList()
+            ..sort(
+              (left, right) =>
+                  left.name.toLowerCase().compareTo(right.name.toLowerCase()),
+            );
       final workEditions = editionsByWork[row.id] ?? const <EditionRow>[];
       final workEditionIds = workEditions.map((edition) => edition.id).toSet();
       final workCopies = copyRows
@@ -348,6 +379,7 @@ class DriftWorkRepository implements WorkRepository {
         nextDueOn: holdings.nextDueOn,
         nextLentDueOn: holdings.nextLentDueOn,
         nextBorrowedDueOn: holdings.nextBorrowedDueOn,
+        collections: collections,
       );
     }).toList();
   }

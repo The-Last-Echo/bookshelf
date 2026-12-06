@@ -4,8 +4,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/providers.dart';
 import '../../core/loan_error_messages.dart';
+import '../../core/collection_error_messages.dart';
 import '../../core/strings.dart';
 import '../../domain/models/copy.dart';
+import '../../domain/models/collection.dart';
 import '../../domain/models/loan.dart';
 import '../../domain/models/loan_rules.dart';
 import '../../domain/models/reading.dart';
@@ -166,6 +168,7 @@ class _WorkDetailBody extends ConsumerWidget {
     final work = detail.work;
     final readings = ref.watch(watchReadingsProvider(work.id)).asData?.value;
     final loansValue = ref.watch(watchLoansForWorkProvider(work.id));
+    final collectionValue = ref.watch(watchCollectionsForWorkProvider(work.id));
     final loans = loansValue.asData?.value;
     final today = ref.watch(clockProvider)();
     final displayedRating = readings == null
@@ -216,9 +219,222 @@ class _WorkDetailBody extends ConsumerWidget {
           icon: const Icon(Icons.add),
           label: const Text(Strings.addEdition),
         ),
+        const SizedBox(height: 8),
+        if (collectionValue.asData?.value case final collections?
+            when collections.isNotEmpty) ...[
+          Text(
+            Strings.collections,
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final collection in collections)
+                Chip(label: Text(collection.name)),
+            ],
+          ),
+        ],
+        OutlinedButton.icon(
+          key: const ValueKey('book-add-to-collection'),
+          onPressed: () => _editWorkCollections(
+            context,
+            ref,
+            work.id,
+            (collectionValue.asData?.value ?? const <Collection>[])
+                .map((collection) => collection.id)
+                .toSet(),
+          ),
+          icon: const Icon(Icons.collections_bookmark_outlined),
+          label: const Text(Strings.addToCollection),
+        ),
       ],
     );
   }
+}
+
+Future<void> _editWorkCollections(
+  BuildContext context,
+  WidgetRef ref,
+  String workId,
+  Set<String> initialIds,
+) async {
+  final selection = await showDialog<Set<String>>(
+    context: context,
+    builder: (context) =>
+        _CollectionSelectionDialog(workId: workId, selectedIds: initialIds),
+  );
+  if (selection == null || !context.mounted) {
+    return;
+  }
+  try {
+    await ref
+        .read(collectionRepositoryProvider)
+        .setWorkCollections(workId, selection);
+  } on Object catch (error) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(collectionErrorMessage(error))));
+    }
+  }
+}
+
+class _CollectionSelectionDialog extends ConsumerStatefulWidget {
+  const _CollectionSelectionDialog({
+    required this.workId,
+    required this.selectedIds,
+  });
+
+  final String workId;
+  final Set<String> selectedIds;
+
+  @override
+  ConsumerState<_CollectionSelectionDialog> createState() =>
+      _CollectionSelectionDialogState();
+}
+
+class _CollectionSelectionDialogState
+    extends ConsumerState<_CollectionSelectionDialog> {
+  late final Set<String> _selectedIds = {...widget.selectedIds};
+  String? _errorMessage;
+  bool _creating = false;
+
+  Future<void> _createCollection() async {
+    final name = await showDialog<String>(
+      context: context,
+      builder: (context) => const _NewCollectionNameDialog(),
+    );
+    if (name == null || !mounted) {
+      return;
+    }
+    setState(() {
+      _creating = true;
+      _errorMessage = null;
+    });
+    try {
+      final collection = await ref
+          .read(collectionRepositoryProvider)
+          .createCollection(name);
+      if (mounted) {
+        setState(() {
+          _selectedIds.add(collection.id);
+          _creating = false;
+        });
+      }
+    } on Object catch (error) {
+      if (mounted) {
+        setState(() {
+          _errorMessage = collectionErrorMessage(error);
+          _creating = false;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final collections = ref.watch(watchCollectionsProvider);
+    return AlertDialog(
+      title: const Text(Strings.addToCollection),
+      content: SizedBox(
+        width: double.maxFinite,
+        child: collections.when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (error, stackTrace) =>
+              const Text(Strings.collectionsLoadingFailed),
+          data: (summaries) => SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (summaries.isEmpty)
+                  const Text(Strings.noCollectionsAvailable),
+                for (final summary in summaries)
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(summary.collection.name),
+                    value: _selectedIds.contains(summary.collection.id),
+                    onChanged: (selected) => setState(() {
+                      if (selected == true) {
+                        _selectedIds.add(summary.collection.id);
+                      } else {
+                        _selectedIds.remove(summary.collection.id);
+                      }
+                    }),
+                  ),
+                TextButton.icon(
+                  key: const ValueKey('collection-create-from-work'),
+                  onPressed: _creating ? null : _createCollection,
+                  icon: const Icon(Icons.add),
+                  label: const Text(Strings.createNewCollection),
+                ),
+                if (_errorMessage case final message?)
+                  Text(
+                    message,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text(Strings.cancel),
+        ),
+        FilledButton(
+          key: const ValueKey('collection-selection-save'),
+          onPressed: collections.hasValue
+              ? () => Navigator.pop(context, Set<String>.of(_selectedIds))
+              : null,
+          child: const Text(Strings.apply),
+        ),
+      ],
+    );
+  }
+}
+
+class _NewCollectionNameDialog extends StatefulWidget {
+  const _NewCollectionNameDialog();
+
+  @override
+  State<_NewCollectionNameDialog> createState() =>
+      _NewCollectionNameDialogState();
+}
+
+class _NewCollectionNameDialogState extends State<_NewCollectionNameDialog> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text(Strings.createNewCollection),
+    content: TextField(
+      key: const ValueKey('collection-new-name-field'),
+      controller: _controller,
+      autofocus: true,
+      maxLength: 60,
+      decoration: const InputDecoration(labelText: Strings.collectionName),
+      onSubmitted: (value) => Navigator.pop(context, value),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text(Strings.cancel),
+      ),
+      FilledButton(
+        onPressed: () => Navigator.pop(context, _controller.text),
+        child: const Text(Strings.createCollection),
+      ),
+    ],
+  );
 }
 
 class _EditionCard extends StatelessWidget {
