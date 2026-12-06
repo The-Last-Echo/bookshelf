@@ -54,7 +54,6 @@ class AppDatabase extends _$AppDatabase {
         await customStatement('PRAGMA foreign_keys = OFF');
         await m.alterTable(
           // Recreate this table through Drift while preserving its data.
-          // ignore: experimental_member_use
           TableMigration(
             works,
             columnTransformer: {
@@ -64,7 +63,6 @@ class AppDatabase extends _$AppDatabase {
         );
         await m.alterTable(
           // Recreate this table through Drift while preserving its data.
-          // ignore: experimental_member_use
           TableMigration(
             editions,
             columnTransformer: {
@@ -85,7 +83,6 @@ class AppDatabase extends _$AppDatabase {
         );
         await m.alterTable(
           // Recreate this table through Drift while preserving its data.
-          // ignore: experimental_member_use
           TableMigration(
             copies,
             columnTransformer: {

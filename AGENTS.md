@@ -19,6 +19,10 @@
 - Ne jamais ajouter de ligne `Co-authored-by` ni de mention d'outil dans les
   messages de commit.
 - `lib/domain` n'importe ni Flutter ni Drift.
+- Les dates calendaires choisies par l'utilisateur sont stockées comme
+  `DateTime.utc(année, mois, jour)` à minuit et relues sans conversion en heure
+  locale. Les instants sont stockés en UTC réel ; « aujourd'hui » est déterminé
+  depuis l'horloge injectable en heure locale.
 - Toute modification du schéma exige une migration Drift et un nouvel export
   dans `drift_schemas/`.
 - Les fichiers de `test/data/database/generated_migrations/` sont générés ;

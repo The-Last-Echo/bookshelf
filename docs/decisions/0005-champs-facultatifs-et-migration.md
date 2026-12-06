@@ -18,10 +18,10 @@ absente d'une valeur réelle et faussent les statistiques.
   selon le mécanisme Drift `TableMigration`, préserve leurs lignes et leurs
   clés étrangères et convertit les chaînes vides en `NULL` ainsi que
   `editions.page_count = 0` en `NULL`.
-- `TableMigration` déclenche le diagnostic Drift `experimental_member_use`.
-  Les trois usages sont masqués localement, avec l'accord du propriétaire :
-  c'est l'outil prévu par Drift pour recréer une table et la migration est
-  couverte par un test de migration avec des lignes v1 réelles.
+- `TableMigration` est l'outil prévu par Drift pour recréer une table ; depuis
+  Drift 2.32, son usage n'est plus expérimental et ne nécessite pas de masquer
+  le diagnostic `experimental_member_use`. La migration est couverte par un
+  test de migration avec des lignes v1 réelles.
 - La sortie actuelle de `drift_dev schema generate` produit des membres
   `text` incompatibles avec `Table.text()` pour les colonnes SQL `text` de
   `quotes` et `notes`, ainsi que des types génériques incomplets.
