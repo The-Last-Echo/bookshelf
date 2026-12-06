@@ -3376,8 +3376,7 @@ class $ReadingsTable extends Readings
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: true,
-    $customConstraints:
-        'NOT NULL CHECK (status IN (\'in_progress\', \'finished\', \'abandoned\'))',
+    $customConstraints: 'NOT NULL CHECK (status IN (\'in_progress\', \'finished\', \'abandoned\'))',
   );
   static const VerificationMeta _ratingHalfStarsMeta = const VerificationMeta(
     'ratingHalfStars',
@@ -3389,8 +3388,7 @@ class $ReadingsTable extends Readings
     true,
     type: DriftSqlType.int,
     requiredDuringInsert: false,
-    $customConstraints:
-        'CHECK (rating_half_stars IS NULL OR rating_half_stars BETWEEN 1 AND 10)',
+    $customConstraints: 'CHECK (rating_half_stars IS NULL OR rating_half_stars BETWEEN 1 AND 10)',
   );
   @override
   List<GeneratedColumn> get $columns => [
@@ -6770,24 +6768,22 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   ];
 }
 
-typedef $$AuthorsTableCreateCompanionBuilder =
-    AuthorsCompanion Function({
-      Value<String> id,
-      Value<DateTime> createdAt,
-      Value<DateTime> updatedAt,
-      Value<DateTime?> deletedAt,
-      required String name,
-      Value<int> rowid,
-    });
-typedef $$AuthorsTableUpdateCompanionBuilder =
-    AuthorsCompanion Function({
-      Value<String> id,
-      Value<DateTime> createdAt,
-      Value<DateTime> updatedAt,
-      Value<DateTime?> deletedAt,
-      Value<String> name,
-      Value<int> rowid,
-    });
+typedef $$AuthorsTableCreateCompanionBuilder = AuthorsCompanion Function({
+  Value<String> id,
+  Value<DateTime> createdAt,
+  Value<DateTime> updatedAt,
+  Value<DateTime?> deletedAt,
+  required String name,
+  Value<int> rowid,
+});
+typedef $$AuthorsTableUpdateCompanionBuilder = AuthorsCompanion Function({
+  Value<String> id,
+  Value<DateTime> createdAt,
+  Value<DateTime> updatedAt,
+  Value<DateTime?> deletedAt,
+  Value<String> name,
+  Value<int> rowid,
+});
 
 class $$AuthorsTableFilterComposer
     extends Composer<_$AppDatabase, $AuthorsTable> {
@@ -6946,7 +6942,16 @@ class $$AuthorsTableTableManager
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map(
+                (e) => (
+                  e.readTable<$AuthorsTable, AuthorRow>(table),
+                  BaseReferences<_$AppDatabase, $AuthorsTable, AuthorRow>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
               .toList(),
           prefetchHooksCallback: null,
         ),
@@ -6967,26 +6972,24 @@ typedef $$AuthorsTableProcessedTableManager =
       AuthorRow,
       PrefetchHooks Function()
     >;
-typedef $$WorksTableCreateCompanionBuilder =
-    WorksCompanion Function({
-      Value<String> id,
-      Value<DateTime> createdAt,
-      Value<DateTime> updatedAt,
-      Value<DateTime?> deletedAt,
-      required String title,
-      Value<String?> summary,
-      Value<int> rowid,
-    });
-typedef $$WorksTableUpdateCompanionBuilder =
-    WorksCompanion Function({
-      Value<String> id,
-      Value<DateTime> createdAt,
-      Value<DateTime> updatedAt,
-      Value<DateTime?> deletedAt,
-      Value<String> title,
-      Value<String?> summary,
-      Value<int> rowid,
-    });
+typedef $$WorksTableCreateCompanionBuilder = WorksCompanion Function({
+  Value<String> id,
+  Value<DateTime> createdAt,
+  Value<DateTime> updatedAt,
+  Value<DateTime?> deletedAt,
+  required String title,
+  Value<String?> summary,
+  Value<int> rowid,
+});
+typedef $$WorksTableUpdateCompanionBuilder = WorksCompanion Function({
+  Value<String> id,
+  Value<DateTime> createdAt,
+  Value<DateTime> updatedAt,
+  Value<DateTime?> deletedAt,
+  Value<String> title,
+  Value<String?> summary,
+  Value<int> rowid,
+});
 
 class $$WorksTableFilterComposer extends Composer<_$AppDatabase, $WorksTable> {
   $$WorksTableFilterComposer({
@@ -7161,7 +7164,16 @@ class $$WorksTableTableManager
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map(
+                (e) => (
+                  e.readTable<$WorksTable, WorkRow>(table),
+                  BaseReferences<_$AppDatabase, $WorksTable, WorkRow>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
               .toList(),
           prefetchHooksCallback: null,
         ),
@@ -7380,7 +7392,16 @@ class $$WorkAuthorsTableTableManager
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map(
+                (e) => (
+                  e.readTable<$WorkAuthorsTable, WorkAuthorRow>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $WorkAuthorsTable,
+                    WorkAuthorRow
+                  >(db, table, e),
+                ),
+              )
               .toList(),
           prefetchHooksCallback: null,
         ),
@@ -7404,24 +7425,22 @@ typedef $$WorkAuthorsTableProcessedTableManager =
       WorkAuthorRow,
       PrefetchHooks Function()
     >;
-typedef $$GenresTableCreateCompanionBuilder =
-    GenresCompanion Function({
-      Value<String> id,
-      Value<DateTime> createdAt,
-      Value<DateTime> updatedAt,
-      Value<DateTime?> deletedAt,
-      required String name,
-      Value<int> rowid,
-    });
-typedef $$GenresTableUpdateCompanionBuilder =
-    GenresCompanion Function({
-      Value<String> id,
-      Value<DateTime> createdAt,
-      Value<DateTime> updatedAt,
-      Value<DateTime?> deletedAt,
-      Value<String> name,
-      Value<int> rowid,
-    });
+typedef $$GenresTableCreateCompanionBuilder = GenresCompanion Function({
+  Value<String> id,
+  Value<DateTime> createdAt,
+  Value<DateTime> updatedAt,
+  Value<DateTime?> deletedAt,
+  required String name,
+  Value<int> rowid,
+});
+typedef $$GenresTableUpdateCompanionBuilder = GenresCompanion Function({
+  Value<String> id,
+  Value<DateTime> createdAt,
+  Value<DateTime> updatedAt,
+  Value<DateTime?> deletedAt,
+  Value<String> name,
+  Value<int> rowid,
+});
 
 class $$GenresTableFilterComposer
     extends Composer<_$AppDatabase, $GenresTable> {
@@ -7580,7 +7599,16 @@ class $$GenresTableTableManager
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map(
+                (e) => (
+                  e.readTable<$GenresTable, GenreRow>(table),
+                  BaseReferences<_$AppDatabase, $GenresTable, GenreRow>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
               .toList(),
           prefetchHooksCallback: null,
         ),
@@ -7601,26 +7629,24 @@ typedef $$GenresTableProcessedTableManager =
       GenreRow,
       PrefetchHooks Function()
     >;
-typedef $$WorkGenresTableCreateCompanionBuilder =
-    WorkGenresCompanion Function({
-      Value<String> id,
-      Value<DateTime> createdAt,
-      Value<DateTime> updatedAt,
-      Value<DateTime?> deletedAt,
-      required String workId,
-      required String genreId,
-      Value<int> rowid,
-    });
-typedef $$WorkGenresTableUpdateCompanionBuilder =
-    WorkGenresCompanion Function({
-      Value<String> id,
-      Value<DateTime> createdAt,
-      Value<DateTime> updatedAt,
-      Value<DateTime?> deletedAt,
-      Value<String> workId,
-      Value<String> genreId,
-      Value<int> rowid,
-    });
+typedef $$WorkGenresTableCreateCompanionBuilder = WorkGenresCompanion Function({
+  Value<String> id,
+  Value<DateTime> createdAt,
+  Value<DateTime> updatedAt,
+  Value<DateTime?> deletedAt,
+  required String workId,
+  required String genreId,
+  Value<int> rowid,
+});
+typedef $$WorkGenresTableUpdateCompanionBuilder = WorkGenresCompanion Function({
+  Value<String> id,
+  Value<DateTime> createdAt,
+  Value<DateTime> updatedAt,
+  Value<DateTime?> deletedAt,
+  Value<String> workId,
+  Value<String> genreId,
+  Value<int> rowid,
+});
 
 class $$WorkGenresTableFilterComposer
     extends Composer<_$AppDatabase, $WorkGenresTable> {
@@ -7799,7 +7825,16 @@ class $$WorkGenresTableTableManager
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map(
+                (e) => (
+                  e.readTable<$WorkGenresTable, WorkGenreRow>(table),
+                  BaseReferences<_$AppDatabase, $WorkGenresTable, WorkGenreRow>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
               .toList(),
           prefetchHooksCallback: null,
         ),
@@ -7823,36 +7858,34 @@ typedef $$WorkGenresTableProcessedTableManager =
       WorkGenreRow,
       PrefetchHooks Function()
     >;
-typedef $$EditionsTableCreateCompanionBuilder =
-    EditionsCompanion Function({
-      Value<String> id,
-      Value<DateTime> createdAt,
-      Value<DateTime> updatedAt,
-      Value<DateTime?> deletedAt,
-      required String workId,
-      Value<String?> isbn,
-      Value<String?> publisher,
-      Value<int?> pageCount,
-      Value<String?> language,
-      Value<String?> coverPath,
-      Value<String> format,
-      Value<int> rowid,
-    });
-typedef $$EditionsTableUpdateCompanionBuilder =
-    EditionsCompanion Function({
-      Value<String> id,
-      Value<DateTime> createdAt,
-      Value<DateTime> updatedAt,
-      Value<DateTime?> deletedAt,
-      Value<String> workId,
-      Value<String?> isbn,
-      Value<String?> publisher,
-      Value<int?> pageCount,
-      Value<String?> language,
-      Value<String?> coverPath,
-      Value<String> format,
-      Value<int> rowid,
-    });
+typedef $$EditionsTableCreateCompanionBuilder = EditionsCompanion Function({
+  Value<String> id,
+  Value<DateTime> createdAt,
+  Value<DateTime> updatedAt,
+  Value<DateTime?> deletedAt,
+  required String workId,
+  Value<String?> isbn,
+  Value<String?> publisher,
+  Value<int?> pageCount,
+  Value<String?> language,
+  Value<String?> coverPath,
+  Value<String> format,
+  Value<int> rowid,
+});
+typedef $$EditionsTableUpdateCompanionBuilder = EditionsCompanion Function({
+  Value<String> id,
+  Value<DateTime> createdAt,
+  Value<DateTime> updatedAt,
+  Value<DateTime?> deletedAt,
+  Value<String> workId,
+  Value<String?> isbn,
+  Value<String?> publisher,
+  Value<int?> pageCount,
+  Value<String?> language,
+  Value<String?> coverPath,
+  Value<String> format,
+  Value<int> rowid,
+});
 
 class $$EditionsTableFilterComposer
     extends Composer<_$AppDatabase, $EditionsTable> {
@@ -8116,7 +8149,16 @@ class $$EditionsTableTableManager
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map(
+                (e) => (
+                  e.readTable<$EditionsTable, EditionRow>(table),
+                  BaseReferences<_$AppDatabase, $EditionsTable, EditionRow>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
               .toList(),
           prefetchHooksCallback: null,
         ),
@@ -8137,36 +8179,34 @@ typedef $$EditionsTableProcessedTableManager =
       EditionRow,
       PrefetchHooks Function()
     >;
-typedef $$CopiesTableCreateCompanionBuilder =
-    CopiesCompanion Function({
-      Value<String> id,
-      Value<DateTime> createdAt,
-      Value<DateTime> updatedAt,
-      Value<DateTime?> deletedAt,
-      required String editionId,
-      required String ownership,
-      Value<DateTime?> purchaseDate,
-      Value<int?> purchasePriceCents,
-      Value<String> currency,
-      Value<String?> purchasePlace,
-      Value<String?> condition,
-      Value<int> rowid,
-    });
-typedef $$CopiesTableUpdateCompanionBuilder =
-    CopiesCompanion Function({
-      Value<String> id,
-      Value<DateTime> createdAt,
-      Value<DateTime> updatedAt,
-      Value<DateTime?> deletedAt,
-      Value<String> editionId,
-      Value<String> ownership,
-      Value<DateTime?> purchaseDate,
-      Value<int?> purchasePriceCents,
-      Value<String> currency,
-      Value<String?> purchasePlace,
-      Value<String?> condition,
-      Value<int> rowid,
-    });
+typedef $$CopiesTableCreateCompanionBuilder = CopiesCompanion Function({
+  Value<String> id,
+  Value<DateTime> createdAt,
+  Value<DateTime> updatedAt,
+  Value<DateTime?> deletedAt,
+  required String editionId,
+  required String ownership,
+  Value<DateTime?> purchaseDate,
+  Value<int?> purchasePriceCents,
+  Value<String> currency,
+  Value<String?> purchasePlace,
+  Value<String?> condition,
+  Value<int> rowid,
+});
+typedef $$CopiesTableUpdateCompanionBuilder = CopiesCompanion Function({
+  Value<String> id,
+  Value<DateTime> createdAt,
+  Value<DateTime> updatedAt,
+  Value<DateTime?> deletedAt,
+  Value<String> editionId,
+  Value<String> ownership,
+  Value<DateTime?> purchaseDate,
+  Value<int?> purchasePriceCents,
+  Value<String> currency,
+  Value<String?> purchasePlace,
+  Value<String?> condition,
+  Value<int> rowid,
+});
 
 class $$CopiesTableFilterComposer
     extends Composer<_$AppDatabase, $CopiesTable> {
@@ -8435,7 +8475,16 @@ class $$CopiesTableTableManager
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map(
+                (e) => (
+                  e.readTable<$CopiesTable, CopyRow>(table),
+                  BaseReferences<_$AppDatabase, $CopiesTable, CopyRow>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
               .toList(),
           prefetchHooksCallback: null,
         ),
@@ -8456,34 +8505,32 @@ typedef $$CopiesTableProcessedTableManager =
       CopyRow,
       PrefetchHooks Function()
     >;
-typedef $$ReadingsTableCreateCompanionBuilder =
-    ReadingsCompanion Function({
-      Value<String> id,
-      Value<DateTime> createdAt,
-      Value<DateTime> updatedAt,
-      Value<DateTime?> deletedAt,
-      required String workId,
-      Value<String?> copyId,
-      required DateTime startedAt,
-      Value<DateTime?> finishedAt,
-      required String status,
-      Value<int?> ratingHalfStars,
-      Value<int> rowid,
-    });
-typedef $$ReadingsTableUpdateCompanionBuilder =
-    ReadingsCompanion Function({
-      Value<String> id,
-      Value<DateTime> createdAt,
-      Value<DateTime> updatedAt,
-      Value<DateTime?> deletedAt,
-      Value<String> workId,
-      Value<String?> copyId,
-      Value<DateTime> startedAt,
-      Value<DateTime?> finishedAt,
-      Value<String> status,
-      Value<int?> ratingHalfStars,
-      Value<int> rowid,
-    });
+typedef $$ReadingsTableCreateCompanionBuilder = ReadingsCompanion Function({
+  Value<String> id,
+  Value<DateTime> createdAt,
+  Value<DateTime> updatedAt,
+  Value<DateTime?> deletedAt,
+  required String workId,
+  Value<String?> copyId,
+  required DateTime startedAt,
+  Value<DateTime?> finishedAt,
+  required String status,
+  Value<int?> ratingHalfStars,
+  Value<int> rowid,
+});
+typedef $$ReadingsTableUpdateCompanionBuilder = ReadingsCompanion Function({
+  Value<String> id,
+  Value<DateTime> createdAt,
+  Value<DateTime> updatedAt,
+  Value<DateTime?> deletedAt,
+  Value<String> workId,
+  Value<String?> copyId,
+  Value<DateTime> startedAt,
+  Value<DateTime?> finishedAt,
+  Value<String> status,
+  Value<int?> ratingHalfStars,
+  Value<int> rowid,
+});
 
 class $$ReadingsTableFilterComposer
     extends Composer<_$AppDatabase, $ReadingsTable> {
@@ -8737,7 +8784,16 @@ class $$ReadingsTableTableManager
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map(
+                (e) => (
+                  e.readTable<$ReadingsTable, ReadingRow>(table),
+                  BaseReferences<_$AppDatabase, $ReadingsTable, ReadingRow>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
               .toList(),
           prefetchHooksCallback: null,
         ),
@@ -8987,7 +9043,16 @@ class $$ReadingProgressTableTableManager
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map(
+                (e) => (
+                  e.readTable<$ReadingProgressTable, ReadingProgressRow>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $ReadingProgressTable,
+                    ReadingProgressRow
+                  >(db, table, e),
+                ),
+              )
               .toList(),
           prefetchHooksCallback: null,
         ),
@@ -9015,34 +9080,32 @@ typedef $$ReadingProgressTableProcessedTableManager =
       ReadingProgressRow,
       PrefetchHooks Function()
     >;
-typedef $$LoansTableCreateCompanionBuilder =
-    LoansCompanion Function({
-      Value<String> id,
-      Value<DateTime> createdAt,
-      Value<DateTime> updatedAt,
-      Value<DateTime?> deletedAt,
-      required String copyId,
-      required String direction,
-      required String personName,
-      required DateTime startDate,
-      Value<DateTime?> dueDate,
-      Value<DateTime?> returnedDate,
-      Value<int> rowid,
-    });
-typedef $$LoansTableUpdateCompanionBuilder =
-    LoansCompanion Function({
-      Value<String> id,
-      Value<DateTime> createdAt,
-      Value<DateTime> updatedAt,
-      Value<DateTime?> deletedAt,
-      Value<String> copyId,
-      Value<String> direction,
-      Value<String> personName,
-      Value<DateTime> startDate,
-      Value<DateTime?> dueDate,
-      Value<DateTime?> returnedDate,
-      Value<int> rowid,
-    });
+typedef $$LoansTableCreateCompanionBuilder = LoansCompanion Function({
+  Value<String> id,
+  Value<DateTime> createdAt,
+  Value<DateTime> updatedAt,
+  Value<DateTime?> deletedAt,
+  required String copyId,
+  required String direction,
+  required String personName,
+  required DateTime startDate,
+  Value<DateTime?> dueDate,
+  Value<DateTime?> returnedDate,
+  Value<int> rowid,
+});
+typedef $$LoansTableUpdateCompanionBuilder = LoansCompanion Function({
+  Value<String> id,
+  Value<DateTime> createdAt,
+  Value<DateTime> updatedAt,
+  Value<DateTime?> deletedAt,
+  Value<String> copyId,
+  Value<String> direction,
+  Value<String> personName,
+  Value<DateTime> startDate,
+  Value<DateTime?> dueDate,
+  Value<DateTime?> returnedDate,
+  Value<int> rowid,
+});
 
 class $$LoansTableFilterComposer extends Composer<_$AppDatabase, $LoansTable> {
   $$LoansTableFilterComposer({
@@ -9293,7 +9356,16 @@ class $$LoansTableTableManager
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map(
+                (e) => (
+                  e.readTable<$LoansTable, LoanRow>(table),
+                  BaseReferences<_$AppDatabase, $LoansTable, LoanRow>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
               .toList(),
           prefetchHooksCallback: null,
         ),
@@ -9314,28 +9386,26 @@ typedef $$LoansTableProcessedTableManager =
       LoanRow,
       PrefetchHooks Function()
     >;
-typedef $$QuotesTableCreateCompanionBuilder =
-    QuotesCompanion Function({
-      Value<String> id,
-      Value<DateTime> createdAt,
-      Value<DateTime> updatedAt,
-      Value<DateTime?> deletedAt,
-      required String workId,
-      required String quoteText,
-      Value<int?> page,
-      Value<int> rowid,
-    });
-typedef $$QuotesTableUpdateCompanionBuilder =
-    QuotesCompanion Function({
-      Value<String> id,
-      Value<DateTime> createdAt,
-      Value<DateTime> updatedAt,
-      Value<DateTime?> deletedAt,
-      Value<String> workId,
-      Value<String> quoteText,
-      Value<int?> page,
-      Value<int> rowid,
-    });
+typedef $$QuotesTableCreateCompanionBuilder = QuotesCompanion Function({
+  Value<String> id,
+  Value<DateTime> createdAt,
+  Value<DateTime> updatedAt,
+  Value<DateTime?> deletedAt,
+  required String workId,
+  required String quoteText,
+  Value<int?> page,
+  Value<int> rowid,
+});
+typedef $$QuotesTableUpdateCompanionBuilder = QuotesCompanion Function({
+  Value<String> id,
+  Value<DateTime> createdAt,
+  Value<DateTime> updatedAt,
+  Value<DateTime?> deletedAt,
+  Value<String> workId,
+  Value<String> quoteText,
+  Value<int?> page,
+  Value<int> rowid,
+});
 
 class $$QuotesTableFilterComposer
     extends Composer<_$AppDatabase, $QuotesTable> {
@@ -9528,7 +9598,16 @@ class $$QuotesTableTableManager
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map(
+                (e) => (
+                  e.readTable<$QuotesTable, QuoteRow>(table),
+                  BaseReferences<_$AppDatabase, $QuotesTable, QuoteRow>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
               .toList(),
           prefetchHooksCallback: null,
         ),
@@ -9549,26 +9628,24 @@ typedef $$QuotesTableProcessedTableManager =
       QuoteRow,
       PrefetchHooks Function()
     >;
-typedef $$NotesTableCreateCompanionBuilder =
-    NotesCompanion Function({
-      Value<String> id,
-      Value<DateTime> createdAt,
-      Value<DateTime> updatedAt,
-      Value<DateTime?> deletedAt,
-      required String workId,
-      required String noteText,
-      Value<int> rowid,
-    });
-typedef $$NotesTableUpdateCompanionBuilder =
-    NotesCompanion Function({
-      Value<String> id,
-      Value<DateTime> createdAt,
-      Value<DateTime> updatedAt,
-      Value<DateTime?> deletedAt,
-      Value<String> workId,
-      Value<String> noteText,
-      Value<int> rowid,
-    });
+typedef $$NotesTableCreateCompanionBuilder = NotesCompanion Function({
+  Value<String> id,
+  Value<DateTime> createdAt,
+  Value<DateTime> updatedAt,
+  Value<DateTime?> deletedAt,
+  required String workId,
+  required String noteText,
+  Value<int> rowid,
+});
+typedef $$NotesTableUpdateCompanionBuilder = NotesCompanion Function({
+  Value<String> id,
+  Value<DateTime> createdAt,
+  Value<DateTime> updatedAt,
+  Value<DateTime?> deletedAt,
+  Value<String> workId,
+  Value<String> noteText,
+  Value<int> rowid,
+});
 
 class $$NotesTableFilterComposer extends Composer<_$AppDatabase, $NotesTable> {
   $$NotesTableFilterComposer({
@@ -9743,7 +9820,16 @@ class $$NotesTableTableManager
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map(
+                (e) => (
+                  e.readTable<$NotesTable, NoteRow>(table),
+                  BaseReferences<_$AppDatabase, $NotesTable, NoteRow>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
               .toList(),
           prefetchHooksCallback: null,
         ),
@@ -9943,7 +10029,16 @@ class $$CollectionsTableTableManager
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map(
+                (e) => (
+                  e.readTable<$CollectionsTable, CollectionRow>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $CollectionsTable,
+                    CollectionRow
+                  >(db, table, e),
+                ),
+              )
               .toList(),
           prefetchHooksCallback: null,
         ),
@@ -10173,7 +10268,16 @@ class $$CollectionWorksTableTableManager
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map(
+                (e) => (
+                  e.readTable<$CollectionWorksTable, CollectionWorkRow>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $CollectionWorksTable,
+                    CollectionWorkRow
+                  >(db, table, e),
+                ),
+              )
               .toList(),
           prefetchHooksCallback: null,
         ),
