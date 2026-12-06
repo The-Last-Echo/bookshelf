@@ -119,6 +119,8 @@ class BookDetailScreen extends ConsumerWidget {
       appBar: AppBar(
         title: const Text(Strings.bookDetail),
         actions: [
+          if (detail.asData?.value?.work case final work?)
+            _FavoriteButton(workId: work.id, isFavorite: work.isFavorite),
           IconButton(
             tooltip: Strings.edit,
             onPressed: () => context.push('/library/$workId/edit'),
@@ -149,6 +151,63 @@ class BookDetailScreen extends ConsumerWidget {
               ),
       ),
     );
+  }
+}
+
+class _FavoriteButton extends ConsumerStatefulWidget {
+  const _FavoriteButton({required this.workId, required this.isFavorite});
+
+  final String workId;
+  final bool isFavorite;
+
+  @override
+  ConsumerState<_FavoriteButton> createState() => _FavoriteButtonState();
+}
+
+class _FavoriteButtonState extends ConsumerState<_FavoriteButton> {
+  bool? _optimisticFavorite;
+  bool _saving = false;
+
+  bool get _isFavorite => _optimisticFavorite ?? widget.isFavorite;
+
+  @override
+  void didUpdateWidget(covariant _FavoriteButton oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_optimisticFavorite == widget.isFavorite) {
+      _optimisticFavorite = null;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+    key: const ValueKey('book-favorite-button'),
+    tooltip: _isFavorite ? Strings.removeFromFavorites : Strings.addToFavorites,
+    onPressed: _saving ? null : _toggleFavorite,
+    icon: Icon(_isFavorite ? Icons.favorite : Icons.favorite_border),
+  );
+
+  Future<void> _toggleFavorite() async {
+    final nextFavorite = !_isFavorite;
+    setState(() {
+      _optimisticFavorite = nextFavorite;
+      _saving = true;
+    });
+    try {
+      await ref
+          .read(workRepositoryProvider)
+          .setFavorite(widget.workId, nextFavorite);
+    } on Object catch (error) {
+      if (mounted) {
+        setState(() => _optimisticFavorite = null);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('${Strings.favoriteOperationFailed} $error')),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _saving = false);
+      }
+    }
   }
 }
 

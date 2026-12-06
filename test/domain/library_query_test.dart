@@ -175,6 +175,29 @@ void main() {
     );
   });
 
+  test('favorites-only combines with other filters using AND', () {
+    final favoriteRead = _item(
+      'favorite-read',
+      'A',
+      isFavorite: true,
+      status: LibraryStatus.lu,
+    );
+    final nonFavoriteRead = _item(
+      'non-favorite-read',
+      'B',
+      status: LibraryStatus.lu,
+    );
+    final favoriteUnread = _item('favorite-unread', 'C', isFavorite: true);
+
+    expect(
+      filterAndSortLibraryItems(
+        [favoriteRead, nonFavoriteRead, favoriteUnread],
+        LibraryQuery(favoritesOnly: true, statuses: {LibraryStatus.lu}),
+      ).map((item) => item.work.id),
+      ['favorite-read'],
+    );
+  });
+
   test('combines text, status, genre, and minimum-rating filters', () {
     final match = _item(
       'match',
@@ -300,6 +323,7 @@ LibraryItem _item(
   DateTime? lastReadAt,
   bool possede = false,
   bool enRetard = false,
+  bool isFavorite = false,
   List<String> loanPersonNames = const [],
 }) {
   final created = createdAt ?? DateTime.utc(2024);
@@ -312,6 +336,7 @@ LibraryItem _item(
       genres: genres,
       createdAt: created,
       updatedAt: created,
+      isFavorite: isFavorite,
     ),
     authors: authors,
     genres: genres,
@@ -322,6 +347,7 @@ LibraryItem _item(
     progressPercent: null,
     lastReadAt: lastReadAt,
     createdAt: created,
+    isFavorite: isFavorite,
     possede: possede,
     enRetard: enRetard,
     loanPersonNames: loanPersonNames,

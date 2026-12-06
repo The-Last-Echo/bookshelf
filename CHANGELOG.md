@@ -4,6 +4,8 @@
 
 ### Ajouté
 
+- Les livres peuvent être marqués comme favoris et la bibliothèque peut être
+  filtrée pour n’afficher que les favoris.
 - Les collections permettent de regrouper des œuvres et de filtrer la bibliothèque.
 - La liste de la bibliothèque affiche le statut de lecture et la note, et propose
   des filtres, plusieurs tris et une recherche insensible aux accents.
@@ -24,6 +26,8 @@
 
 ### Modifié
 
+- La base de données est mise à niveau vers la version 4 pour enregistrer les
+  favoris des livres.
 - La base de données est mise à niveau pour prendre en charge les dates de
   lecture partielles ou inconnues.
 - Les livres peuvent être modifiés depuis leur fiche et leur suppression peut

@@ -40,6 +40,8 @@ abstract interface class WorkRepository {
     List<String>? genres,
   });
 
+  Future<void> setFavorite(String workId, bool isFavorite);
+
   Future<void> softDeleteWork(String id);
 
   Future<void> restoreWork(String id);

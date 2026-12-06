@@ -18,6 +18,7 @@ import '../../domain/models/work_detail.dart';
 import '../../domain/models/work_holdings.dart';
 import '../../domain/partial_date.dart';
 import '../../domain/repositories/loan_errors.dart';
+import '../../domain/repositories/work_errors.dart';
 import '../../domain/repositories/work_repository.dart';
 import '../database/app_database.dart';
 
@@ -141,6 +142,7 @@ class DriftWorkRepository implements WorkRepository {
         genres: workGenres,
         createdAt: now,
         updatedAt: now,
+        isFavorite: false,
       );
     });
   }
@@ -349,6 +351,7 @@ class DriftWorkRepository implements WorkRepository {
         genres: genres,
         createdAt: row.createdAt,
         updatedAt: row.updatedAt,
+        isFavorite: row.isFavorite,
         deletedAt: row.deletedAt,
       );
       return LibraryItem(
@@ -376,6 +379,7 @@ class DriftWorkRepository implements WorkRepository {
         loanPersonNames: holdings.personNames,
         lentPersonNames: holdings.lentPersonNames,
         borrowedPersonNames: holdings.borrowedPersonNames,
+        isFavorite: row.isFavorite,
         nextDueOn: holdings.nextDueOn,
         nextLentDueOn: holdings.nextLentDueOn,
         nextBorrowedDueOn: holdings.nextBorrowedDueOn,
@@ -652,6 +656,29 @@ class DriftWorkRepository implements WorkRepository {
         genres: updatedGenres,
         createdAt: existing.createdAt,
         updatedAt: now,
+        isFavorite: existing.isFavorite,
+      );
+    });
+  }
+
+  @override
+  Future<void> setFavorite(String workId, bool isFavorite) async {
+    await _database.transaction(() async {
+      final work =
+          await (_database.select(
+                _database.works,
+              )..where((row) => row.id.equals(workId) & row.deletedAt.isNull()))
+              .getSingleOrNull();
+      if (work == null) {
+        throw WorkNotFoundException(workId);
+      }
+      if (work.isFavorite == isFavorite) {
+        return;
+      }
+      await (_database.update(
+        _database.works,
+      )..where((row) => row.id.equals(workId) & row.deletedAt.isNull())).write(
+        WorksCompanion(isFavorite: Value(isFavorite), updatedAt: Value(_now())),
       );
     });
   }
@@ -861,6 +888,7 @@ class DriftWorkRepository implements WorkRepository {
       genres: genres,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
+      isFavorite: row.isFavorite,
       deletedAt: row.deletedAt,
     );
   }

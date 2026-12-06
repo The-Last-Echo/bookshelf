@@ -7,4 +7,6 @@ class Works extends CommonTable {
   TextColumn get title => text()();
 
   TextColumn get summary => text().nullable()();
+
+  BoolColumn get isFavorite => boolean().withDefault(const Constant(false))();
 }

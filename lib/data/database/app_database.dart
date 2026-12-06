@@ -45,11 +45,14 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting() : super(NativeDatabase.memory());
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onUpgrade: (m, from, to) async {
+      if (from < 4) {
+        await m.addColumn(works, works.isFavorite);
+      }
       if (from < 2) {
         await customStatement('PRAGMA foreign_keys = OFF');
         await m.alterTable(

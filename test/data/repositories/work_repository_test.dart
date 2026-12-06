@@ -7,6 +7,7 @@ import 'package:bookshelf/domain/models/edition.dart';
 import 'package:bookshelf/domain/models/library_item.dart';
 import 'package:bookshelf/domain/models/work.dart';
 import 'package:bookshelf/domain/models/work_detail.dart';
+import 'package:bookshelf/domain/repositories/work_errors.dart';
 import 'package:bookshelf/data/repositories/drift_reading_repository.dart';
 import 'package:drift/drift.dart' hide isNull;
 import 'package:flutter_test/flutter_test.dart';
@@ -419,6 +420,94 @@ void main() {
     expect(storedWork.updatedAt, now);
     expect(storedWork.updatedAt, isNot(originalUpdatedAt));
   });
+
+  test(
+    'setFavorite updates favorite and updatedAt only when it changes',
+    () async {
+      var now = DateTime.utc(2026, 12, 5);
+      final clockedRepository = DriftWorkRepository(database, clock: () => now);
+      final work = await clockedRepository.createWork(
+        title: 'Favorite',
+        authors: [],
+        genres: [],
+        summary: '',
+      );
+      final createdAt = work.updatedAt;
+      now = now.add(const Duration(seconds: 1));
+
+      await clockedRepository.setFavorite(work.id, true);
+
+      final favorited = await database.select(database.works).getSingle();
+      expect(favorited.isFavorite, isTrue);
+      expect(favorited.updatedAt, now);
+      now = now.add(const Duration(seconds: 1));
+
+      await clockedRepository.setFavorite(work.id, true);
+
+      final unchanged = await database.select(database.works).getSingle();
+      expect(unchanged.updatedAt, isNot(now));
+      expect(unchanged.updatedAt, isNot(createdAt));
+      expect(unchanged.updatedAt, favorited.updatedAt);
+    },
+  );
+
+  test('setFavorite rejects a missing or soft-deleted work', () async {
+    final work = await repository.createWork(
+      title: 'Deleted favorite',
+      authors: [],
+      genres: [],
+      summary: '',
+    );
+    await repository.softDeleteWork(work.id);
+
+    await expectLater(
+      repository.setFavorite(work.id, true),
+      throwsA(isA<WorkNotFoundException>()),
+    );
+  });
+
+  test(
+    'favorite changes refresh library and detail streams and survive restore',
+    () async {
+      final work = await repository.createWork(
+        title: 'Observed favorite',
+        authors: [],
+        genres: [],
+        summary: '',
+      );
+      final libraryIterator = StreamIterator<List<LibraryItem>>(
+        repository.watchLibraryItems(),
+      );
+      final detailIterator = StreamIterator<WorkDetail?>(
+        repository.watchWork(work.id),
+      );
+      expect(await libraryIterator.moveNext(), isTrue);
+      expect(await detailIterator.moveNext(), isTrue);
+      expect(libraryIterator.current.single.isFavorite, isFalse);
+      expect(detailIterator.current!.work.isFavorite, isFalse);
+
+      await repository.setFavorite(work.id, true);
+
+      expect(await libraryIterator.moveNext(), isTrue);
+      expect(await detailIterator.moveNext(), isTrue);
+      expect(libraryIterator.current.single.isFavorite, isTrue);
+      expect(libraryIterator.current.single.work.isFavorite, isTrue);
+      expect(detailIterator.current!.work.isFavorite, isTrue);
+      await repository.softDeleteWork(work.id);
+      expect(await libraryIterator.moveNext(), isTrue);
+      expect(libraryIterator.current, isEmpty);
+      expect(await detailIterator.moveNext(), isTrue);
+      expect(detailIterator.current, isNull);
+      await repository.restoreWork(work.id);
+      expect(await libraryIterator.moveNext(), isTrue);
+      expect(await detailIterator.moveNext(), isTrue);
+      expect(libraryIterator.current.single.isFavorite, isTrue);
+      expect(libraryIterator.current.single.work.isFavorite, isTrue);
+      expect(detailIterator.current!.work.isFavorite, isTrue);
+      await libraryIterator.cancel();
+      await detailIterator.cancel();
+    },
+  );
 
   test('accepts a blank ISBN for an old edition', () async {
     final work = await repository.createWork(

@@ -428,6 +428,21 @@ class $WorksTable extends Works with TableInfo<$WorksTable, WorkRow> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _isFavoriteMeta = const VerificationMeta(
+    'isFavorite',
+  );
+  @override
+  late final GeneratedColumn<bool> isFavorite = GeneratedColumn<bool>(
+    'is_favorite',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_favorite" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -436,6 +451,7 @@ class $WorksTable extends Works with TableInfo<$WorksTable, WorkRow> {
     deletedAt,
     title,
     summary,
+    isFavorite,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -464,6 +480,12 @@ class $WorksTable extends Works with TableInfo<$WorksTable, WorkRow> {
       context.handle(
         _summaryMeta,
         summary.isAcceptableOrUnknown(data['summary']!, _summaryMeta),
+      );
+    }
+    if (data.containsKey('is_favorite')) {
+      context.handle(
+        _isFavoriteMeta,
+        isFavorite.isAcceptableOrUnknown(data['is_favorite']!, _isFavoriteMeta),
       );
     }
     return context;
@@ -505,6 +527,10 @@ class $WorksTable extends Works with TableInfo<$WorksTable, WorkRow> {
         DriftSqlType.string,
         data['${effectivePrefix}summary'],
       ),
+      isFavorite: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_favorite'],
+      )!,
     );
   }
 
@@ -530,6 +556,7 @@ class WorkRow extends DataClass implements Insertable<WorkRow> {
   final DateTime? deletedAt;
   final String title;
   final String? summary;
+  final bool isFavorite;
   const WorkRow({
     required this.id,
     required this.createdAt,
@@ -537,6 +564,7 @@ class WorkRow extends DataClass implements Insertable<WorkRow> {
     this.deletedAt,
     required this.title,
     this.summary,
+    required this.isFavorite,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -561,6 +589,7 @@ class WorkRow extends DataClass implements Insertable<WorkRow> {
     if (!nullToAbsent || summary != null) {
       map['summary'] = Variable<String>(summary);
     }
+    map['is_favorite'] = Variable<bool>(isFavorite);
     return map;
   }
 
@@ -576,6 +605,7 @@ class WorkRow extends DataClass implements Insertable<WorkRow> {
       summary: summary == null && nullToAbsent
           ? const Value.absent()
           : Value(summary),
+      isFavorite: Value(isFavorite),
     );
   }
 
@@ -591,6 +621,7 @@ class WorkRow extends DataClass implements Insertable<WorkRow> {
       deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
       title: serializer.fromJson<String>(json['title']),
       summary: serializer.fromJson<String?>(json['summary']),
+      isFavorite: serializer.fromJson<bool>(json['isFavorite']),
     );
   }
   @override
@@ -603,6 +634,7 @@ class WorkRow extends DataClass implements Insertable<WorkRow> {
       'deletedAt': serializer.toJson<DateTime?>(deletedAt),
       'title': serializer.toJson<String>(title),
       'summary': serializer.toJson<String?>(summary),
+      'isFavorite': serializer.toJson<bool>(isFavorite),
     };
   }
 
@@ -613,6 +645,7 @@ class WorkRow extends DataClass implements Insertable<WorkRow> {
     Value<DateTime?> deletedAt = const Value.absent(),
     String? title,
     Value<String?> summary = const Value.absent(),
+    bool? isFavorite,
   }) => WorkRow(
     id: id ?? this.id,
     createdAt: createdAt ?? this.createdAt,
@@ -620,6 +653,7 @@ class WorkRow extends DataClass implements Insertable<WorkRow> {
     deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
     title: title ?? this.title,
     summary: summary.present ? summary.value : this.summary,
+    isFavorite: isFavorite ?? this.isFavorite,
   );
   WorkRow copyWithCompanion(WorksCompanion data) {
     return WorkRow(
@@ -629,6 +663,9 @@ class WorkRow extends DataClass implements Insertable<WorkRow> {
       deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
       title: data.title.present ? data.title.value : this.title,
       summary: data.summary.present ? data.summary.value : this.summary,
+      isFavorite: data.isFavorite.present
+          ? data.isFavorite.value
+          : this.isFavorite,
     );
   }
 
@@ -640,14 +677,22 @@ class WorkRow extends DataClass implements Insertable<WorkRow> {
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt, ')
           ..write('title: $title, ')
-          ..write('summary: $summary')
+          ..write('summary: $summary, ')
+          ..write('isFavorite: $isFavorite')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, createdAt, updatedAt, deletedAt, title, summary);
+  int get hashCode => Object.hash(
+    id,
+    createdAt,
+    updatedAt,
+    deletedAt,
+    title,
+    summary,
+    isFavorite,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -657,7 +702,8 @@ class WorkRow extends DataClass implements Insertable<WorkRow> {
           other.updatedAt == this.updatedAt &&
           other.deletedAt == this.deletedAt &&
           other.title == this.title &&
-          other.summary == this.summary);
+          other.summary == this.summary &&
+          other.isFavorite == this.isFavorite);
 }
 
 class WorksCompanion extends UpdateCompanion<WorkRow> {
@@ -667,6 +713,7 @@ class WorksCompanion extends UpdateCompanion<WorkRow> {
   final Value<DateTime?> deletedAt;
   final Value<String> title;
   final Value<String?> summary;
+  final Value<bool> isFavorite;
   final Value<int> rowid;
   const WorksCompanion({
     this.id = const Value.absent(),
@@ -675,6 +722,7 @@ class WorksCompanion extends UpdateCompanion<WorkRow> {
     this.deletedAt = const Value.absent(),
     this.title = const Value.absent(),
     this.summary = const Value.absent(),
+    this.isFavorite = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   WorksCompanion.insert({
@@ -684,6 +732,7 @@ class WorksCompanion extends UpdateCompanion<WorkRow> {
     this.deletedAt = const Value.absent(),
     required String title,
     this.summary = const Value.absent(),
+    this.isFavorite = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : title = Value(title);
   static Insertable<WorkRow> custom({
@@ -693,6 +742,7 @@ class WorksCompanion extends UpdateCompanion<WorkRow> {
     Expression<DateTime>? deletedAt,
     Expression<String>? title,
     Expression<String>? summary,
+    Expression<bool>? isFavorite,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -702,6 +752,7 @@ class WorksCompanion extends UpdateCompanion<WorkRow> {
       if (deletedAt != null) 'deleted_at': deletedAt,
       if (title != null) 'title': title,
       if (summary != null) 'summary': summary,
+      if (isFavorite != null) 'is_favorite': isFavorite,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -713,6 +764,7 @@ class WorksCompanion extends UpdateCompanion<WorkRow> {
     Value<DateTime?>? deletedAt,
     Value<String>? title,
     Value<String?>? summary,
+    Value<bool>? isFavorite,
     Value<int>? rowid,
   }) {
     return WorksCompanion(
@@ -722,6 +774,7 @@ class WorksCompanion extends UpdateCompanion<WorkRow> {
       deletedAt: deletedAt ?? this.deletedAt,
       title: title ?? this.title,
       summary: summary ?? this.summary,
+      isFavorite: isFavorite ?? this.isFavorite,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -753,6 +806,9 @@ class WorksCompanion extends UpdateCompanion<WorkRow> {
     if (summary.present) {
       map['summary'] = Variable<String>(summary.value);
     }
+    if (isFavorite.present) {
+      map['is_favorite'] = Variable<bool>(isFavorite.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -768,6 +824,7 @@ class WorksCompanion extends UpdateCompanion<WorkRow> {
           ..write('deletedAt: $deletedAt, ')
           ..write('title: $title, ')
           ..write('summary: $summary, ')
+          ..write('isFavorite: $isFavorite, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -7041,6 +7098,7 @@ typedef $$WorksTableCreateCompanionBuilder = WorksCompanion Function({
   Value<DateTime?> deletedAt,
   required String title,
   Value<String?> summary,
+  Value<bool> isFavorite,
   Value<int> rowid,
 });
 typedef $$WorksTableUpdateCompanionBuilder = WorksCompanion Function({
@@ -7050,6 +7108,7 @@ typedef $$WorksTableUpdateCompanionBuilder = WorksCompanion Function({
   Value<DateTime?> deletedAt,
   Value<String> title,
   Value<String?> summary,
+  Value<bool> isFavorite,
   Value<int> rowid,
 });
 
@@ -7093,6 +7152,11 @@ class $$WorksTableFilterComposer extends Composer<_$AppDatabase, $WorksTable> {
     column: $table.summary,
     builder: (column) => ColumnFilters(column),
   );
+
+  ColumnFilters<bool> get isFavorite => $composableBuilder(
+    column: $table.isFavorite,
+    builder: (column) => ColumnFilters(column),
+  );
 }
 
 class $$WorksTableOrderingComposer
@@ -7133,6 +7197,11 @@ class $$WorksTableOrderingComposer
     column: $table.summary,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<bool> get isFavorite => $composableBuilder(
+    column: $table.isFavorite,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$WorksTableAnnotationComposer
@@ -7161,6 +7230,11 @@ class $$WorksTableAnnotationComposer
 
   GeneratedColumn<String> get summary =>
       $composableBuilder(column: $table.summary, builder: (column) => column);
+
+  GeneratedColumn<bool> get isFavorite => $composableBuilder(
+    column: $table.isFavorite,
+    builder: (column) => column,
+  );
 }
 
 class $$WorksTableTableManager
@@ -7197,6 +7271,7 @@ class $$WorksTableTableManager
                 Value<DateTime?> deletedAt = const Value.absent(),
                 Value<String> title = const Value.absent(),
                 Value<String?> summary = const Value.absent(),
+                Value<bool> isFavorite = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => WorksCompanion(
                 id: id,
@@ -7205,6 +7280,7 @@ class $$WorksTableTableManager
                 deletedAt: deletedAt,
                 title: title,
                 summary: summary,
+                isFavorite: isFavorite,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -7215,6 +7291,7 @@ class $$WorksTableTableManager
                 Value<DateTime?> deletedAt = const Value.absent(),
                 required String title,
                 Value<String?> summary = const Value.absent(),
+                Value<bool> isFavorite = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => WorksCompanion.insert(
                 id: id,
@@ -7223,6 +7300,7 @@ class $$WorksTableTableManager
                 deletedAt: deletedAt,
                 title: title,
                 summary: summary,
+                isFavorite: isFavorite,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

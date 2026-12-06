@@ -16,6 +16,7 @@ class LibraryQuery {
     Set<LibraryPossessionFlag> possessionFlags = const {},
     Set<String> genreIds = const {},
     Set<String> collectionIds = const {},
+    this.favoritesOnly = false,
     this.minimumRatingHalfStars,
     this.sort = LibrarySort.titleAscending,
   }) : statuses = Set.unmodifiable(statuses),
@@ -37,6 +38,7 @@ class LibraryQuery {
   final Set<LibraryPossessionFlag> possessionFlags;
   final Set<String> genreIds;
   final Set<String> collectionIds;
+  final bool favoritesOnly;
   final int? minimumRatingHalfStars;
   final LibrarySort sort;
 
@@ -46,6 +48,7 @@ class LibraryQuery {
     Set<LibraryPossessionFlag>? possessionFlags,
     Set<String>? genreIds,
     Set<String>? collectionIds,
+    bool? favoritesOnly,
     int? minimumRatingHalfStars,
     bool clearMinimumRating = false,
     LibrarySort? sort,
@@ -56,6 +59,7 @@ class LibraryQuery {
       possessionFlags: possessionFlags ?? this.possessionFlags,
       genreIds: genreIds ?? this.genreIds,
       collectionIds: collectionIds ?? this.collectionIds,
+      favoritesOnly: favoritesOnly ?? this.favoritesOnly,
       minimumRatingHalfStars: clearMinimumRating
           ? null
           : minimumRatingHalfStars ?? this.minimumRatingHalfStars,
@@ -85,6 +89,9 @@ List<LibraryItem> filterAndSortLibraryItems(
         !item.collections.any(
           (collection) => query.collectionIds.contains(collection.id),
         )) {
+      return false;
+    }
+    if (query.favoritesOnly && !item.isFavorite) {
       return false;
     }
     final minimumRating = query.minimumRatingHalfStars;

@@ -63,6 +63,11 @@ class Strings {
   static const sortRecentlyAdded = 'Ajouté récemment';
   static const sortHighestRated = 'Mieux notés';
   static const sortRecentlyRead = 'Lu récemment';
+  static const addToFavorites = 'Ajouter aux favoris';
+  static const removeFromFavorites = 'Retirer des favoris';
+  static const favoritesOnly = 'Favoris uniquement';
+  static const favorite = 'Favori';
+  static const favoriteOperationFailed = 'Impossible de modifier les favoris.';
   static String libraryBookCount(int count) =>
       '$count ${count == 1 ? 'livre' : 'livres'}';
   static const filtersNotPersisted =

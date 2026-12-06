@@ -47,6 +47,7 @@ class LibraryItem {
     required this.progressPercent,
     required this.lastReadAt,
     required this.createdAt,
+    this.isFavorite = false,
     this.possede = false,
     this.pretee = false,
     this.empruntee = false,
@@ -77,6 +78,7 @@ class LibraryItem {
   final double? progressPercent;
   final DateTime? lastReadAt;
   final DateTime createdAt;
+  final bool isFavorite;
   final bool possede;
   final bool pretee;
   final bool empruntee;

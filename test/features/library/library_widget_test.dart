@@ -1,6 +1,7 @@
 import 'package:bookshelf/core/providers.dart';
 import 'package:bookshelf/core/strings.dart';
 import 'package:bookshelf/data/database/app_database.dart';
+import 'package:bookshelf/data/repositories/drift_collection_repository.dart';
 import 'package:bookshelf/data/repositories/drift_reading_repository.dart';
 import 'package:bookshelf/data/repositories/drift_work_repository.dart';
 import 'package:bookshelf/domain/models/edition.dart';
@@ -12,10 +13,12 @@ import 'package:material_ui/material_ui.dart';
 void main() {
   late AppDatabase database;
   late DriftWorkRepository workRepository;
+  late DriftCollectionRepository collectionRepository;
 
   setUp(() {
     database = AppDatabase.forTesting();
     workRepository = DriftWorkRepository(database);
+    collectionRepository = DriftCollectionRepository(database);
   });
 
   tearDown(() async {
@@ -62,6 +65,122 @@ void main() {
     expect(find.text(Strings.libraryStatusRead), findsOneWidget);
     expect(find.text('Une autrice'), findsOneWidget);
     expect(find.byIcon(Icons.star_half), findsOneWidget);
+  });
+
+  libraryWidgetTest(
+    'favorite detail button toggles and state survives restore',
+    (tester) async {
+      final work = await workRepository.createWork(
+        title: 'Livre favori',
+        authors: [],
+        genres: [],
+        summary: '',
+      );
+      await pumpLibrary(tester);
+
+      await tester.tap(find.text(work.title));
+      await tester.pumpAndSettle();
+      final favoriteButton = find.byKey(const ValueKey('book-favorite-button'));
+      expect(find.byTooltip(Strings.addToFavorites), findsOneWidget);
+      expect(find.byIcon(Icons.favorite_border), findsOneWidget);
+
+      await tester.tap(favoriteButton);
+      await tester.pump();
+      expect(find.byTooltip(Strings.removeFromFavorites), findsOneWidget);
+      expect(find.byIcon(Icons.favorite), findsOneWidget);
+      await tester.pumpAndSettle();
+
+      await workRepository.softDeleteWork(work.id);
+      await workRepository.restoreWork(work.id);
+      await tester.pumpAndSettle();
+      expect(find.byTooltip(Strings.removeFromFavorites), findsOneWidget);
+      expect((await workRepository.getWork(work.id))?.isFavorite, isTrue);
+    },
+  );
+
+  libraryWidgetTest('favorite rows display a filled heart without a toggle', (
+    tester,
+  ) async {
+    final work = await workRepository.createWork(
+      title: 'Livre favori en liste',
+      authors: [],
+      genres: [],
+      summary: '',
+    );
+    await workRepository.setFavorite(work.id, true);
+    await pumpLibrary(tester);
+
+    expect(
+      find.descendant(
+        of: find.byType(ListTile).first,
+        matching: find.byIcon(Icons.favorite),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(ListTile).first,
+        matching: find.byType(IconButton),
+      ),
+      findsNothing,
+    );
+  });
+
+  libraryWidgetTest('favorites filter works within a collection and resets', (
+    tester,
+  ) async {
+    final favorite = await workRepository.createWork(
+      title: 'Favori classé',
+      authors: [],
+      genres: [],
+      summary: '',
+    );
+    final other = await workRepository.createWork(
+      title: 'Autre livre classé',
+      authors: [],
+      genres: [],
+      summary: '',
+    );
+    await workRepository.setFavorite(favorite.id, true);
+    final collection = await collectionRepository.createCollection('Sélection');
+    await collectionRepository.setWorkCollections(favorite.id, {collection.id});
+    await collectionRepository.setWorkCollections(other.id, {collection.id});
+    await pumpLibrary(tester);
+    await tester.tap(find.byKey(const ValueKey('library-collections-button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(collection.name));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('library-filter-button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('filter-favorites-only')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('library-filter-apply')));
+    await tester.pumpAndSettle();
+    expect(find.text(favorite.title), findsOneWidget);
+    expect(find.text(other.title), findsNothing);
+    final favoritesChip = find.byKey(const ValueKey('active-favorites-only'));
+    expect(favoritesChip, findsOneWidget);
+    tester.widget<InputChip>(favoritesChip).onDeleted!();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('active-favorites-only')), findsNothing);
+    expect(find.text(favorite.title), findsOneWidget);
+    expect(find.text(other.title), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('library-filter-button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('filter-favorites-only')));
+    await tester.tap(find.byKey(const ValueKey('library-filter-apply')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('active-favorites-only')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('library-filter-button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('library-filter-reset')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('active-favorites-only')), findsNothing);
+    expect(find.text(favorite.title), findsOneWidget);
+    expect(find.text(other.title), findsOneWidget);
   });
 
   libraryWidgetTest('library search matches words without accents', (
@@ -150,7 +269,12 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('library-filter-button')));
       await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const ValueKey('filter-rating-5')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('filter-rating-5')));
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('library-filter-apply')),
+      );
       await tester.tap(find.byKey(const ValueKey('library-filter-apply')));
       await tester.pumpAndSettle();
 

@@ -348,6 +348,14 @@ class LibraryItemList extends StatelessWidget {
         return ListTile(
           leading: const Icon(Icons.book_outlined),
           title: Text(item.work.title),
+          trailing: item.isFavorite
+              ? Icon(
+                  Icons.favorite,
+                  size: 18,
+                  color: Theme.of(context).colorScheme.primary,
+                  semanticLabel: Strings.favorite,
+                )
+              : null,
           subtitle: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
@@ -458,6 +466,16 @@ class _ActiveFilterChips extends StatelessWidget {
                 ),
               ),
             ),
+          if (query.favoritesOnly)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: InputChip(
+                key: const ValueKey('active-favorites-only'),
+                label: const Text(Strings.favoritesOnly),
+                onDeleted: () =>
+                    onChanged(query.copyWith(favoritesOnly: false)),
+              ),
+            ),
           for (final genreId in query.genreIds)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -544,6 +562,7 @@ class _LibraryFilterSheetState extends State<_LibraryFilterSheet> {
   late final Set<String> _collectionIds = {
     ...widget.initialQuery.collectionIds,
   };
+  late bool _favoritesOnly = widget.initialQuery.favoritesOnly;
   late int? _minimumRating = widget.initialQuery.minimumRatingHalfStars;
 
   @override
@@ -592,6 +611,14 @@ class _LibraryFilterSheetState extends State<_LibraryFilterSheet> {
                             }),
                           ),
                       ],
+                    ),
+                    SwitchListTile(
+                      key: const ValueKey('filter-favorites-only'),
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text(Strings.favoritesOnly),
+                      value: _favoritesOnly,
+                      onChanged: (selected) =>
+                          setState(() => _favoritesOnly = selected),
                     ),
                     const SizedBox(height: 8),
                     Text(Strings.possession),
@@ -711,6 +738,7 @@ class _LibraryFilterSheetState extends State<_LibraryFilterSheet> {
                         possessionFlags: _possessionFlags,
                         genreIds: _genreIds,
                         collectionIds: _collectionIds,
+                        favoritesOnly: _favoritesOnly,
                         minimumRatingHalfStars: _minimumRating,
                         sort: widget.initialQuery.sort,
                       ),
@@ -755,6 +783,7 @@ bool _hasActiveFilters(LibraryQuery query) =>
     query.possessionFlags.isNotEmpty ||
     query.genreIds.isNotEmpty ||
     query.collectionIds.isNotEmpty ||
+    query.favoritesOnly ||
     query.minimumRatingHalfStars != null;
 
 String _possessionLabel(LibraryPossessionFlag flag) => switch (flag) {
