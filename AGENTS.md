@@ -23,6 +23,12 @@
   dans `drift_schemas/`.
 - Les fichiers de `test/data/database/generated_migrations/` sont générés ;
   toute modification à la main doit être documentée dans l'ADR de la migration.
+- Ne jamais ajouter, lire ni demander de clé de signature, de keystore ou de
+  secret ; ne jamais en écrire dans le dépôt.
+- Toute modification de `.github/` exige l'accord explicite du propriétaire du
+  projet.
+- La version de `pubspec.yaml` et les tags Git ne sont modifiés que sur demande
+  explicite du propriétaire du projet.
 
 ## Dépendances autorisées
 
