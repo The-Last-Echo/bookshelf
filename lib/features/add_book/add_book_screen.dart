@@ -4,12 +4,17 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/providers.dart';
+import '../../core/loan_error_messages.dart';
 import '../../core/strings.dart';
 import '../../domain/isbn.dart';
-import '../../domain/models/work.dart';
 import '../../domain/models/copy.dart';
 import '../../domain/models/edition.dart';
+import '../../domain/models/loan_rules.dart';
+import '../../domain/repositories/loan_errors.dart';
+import '../../domain/models/work.dart';
 import '../../domain/price.dart';
+import '../loans/loan_date_picker_tile.dart';
+import '../loans/person_name_field.dart';
 
 class AddBookScreen extends ConsumerStatefulWidget {
   const AddBookScreen({super.key, this.editWorkId, this.editionWorkId})
@@ -34,9 +39,14 @@ class _AddBookScreenState extends ConsumerState<AddBookScreen> {
   final _summaryController = TextEditingController();
   final _priceController = TextEditingController();
   final _purchasePlaceController = TextEditingController();
+  final _borrowedFromController = TextEditingController();
   final List<String> _authors = [];
   final List<String> _genres = [];
   DateTime? _purchaseDate;
+  String _ownership = 'owned';
+  late DateTime _borrowStartedOn = calendarDate(ref.read(clockProvider)());
+  DateTime? _borrowDueOn;
+  bool _loanDateErrorsVisible = false;
   Work? _workToEdit;
   bool _isLoading = false;
   bool _includeCopy = false;
@@ -96,6 +106,7 @@ class _AddBookScreenState extends ConsumerState<AddBookScreen> {
     _summaryController.dispose();
     _priceController.dispose();
     _purchasePlaceController.dispose();
+    _borrowedFromController.dispose();
     super.dispose();
   }
 
@@ -111,10 +122,12 @@ class _AddBookScreenState extends ConsumerState<AddBookScreen> {
   }
 
   Future<void> _selectPurchaseDate() async {
-    final today = DateTime.now();
+    final today = localLoanDate(calendarDate(ref.read(clockProvider)()));
     final date = await showDatePicker(
       context: context,
-      initialDate: _purchaseDate ?? today,
+      initialDate: _purchaseDate == null
+          ? today
+          : localLoanDate(_purchaseDate!),
       firstDate: DateTime(1800),
       lastDate: DateTime(2100),
       helpText: Strings.datePickerHelp,
@@ -124,6 +137,30 @@ class _AddBookScreenState extends ConsumerState<AddBookScreen> {
     if (date != null && mounted) {
       setState(() {
         _purchaseDate = DateTime.utc(date.year, date.month, date.day);
+      });
+    }
+  }
+
+  Future<void> _selectBorrowDate({required bool dueDate}) async {
+    final initial = dueDate
+        ? (_borrowDueOn ?? _borrowStartedOn)
+        : _borrowStartedOn;
+    final date = await showDatePicker(
+      context: context,
+      initialDate: localLoanDate(initial),
+      firstDate: DateTime(1800),
+      lastDate: DateTime(2100),
+      helpText: dueDate ? Strings.loanDueDate : Strings.borrowedStartDate,
+      cancelText: Strings.cancel,
+      confirmText: Strings.confirm,
+    );
+    if (date != null && mounted) {
+      setState(() {
+        if (dueDate) {
+          _borrowDueOn = calendarDate(date);
+        } else {
+          _borrowStartedOn = calendarDate(date);
+        }
       });
     }
   }
@@ -166,7 +203,21 @@ class _AddBookScreenState extends ConsumerState<AddBookScreen> {
   }
 
   Future<void> _submit() async {
-    if (_isSaving || _isLoading || !_formKey.currentState!.validate()) {
+    if (_isSaving || _isLoading) {
+      return;
+    }
+
+    final includesCopy = !_isEditing && (!_isAddingEdition || _includeCopy);
+    setState(() => _loanDateErrorsVisible = true);
+    if (!_formKey.currentState!.validate()) {
+      return;
+    }
+    final today = calendarDate(ref.read(clockProvider)());
+    if (includesCopy &&
+        _ownership == 'borrowed' &&
+        (_borrowStartedOn.isAfter(today) ||
+            (_borrowDueOn != null &&
+                _borrowDueOn!.isBefore(_borrowStartedOn)))) {
       return;
     }
 
@@ -207,6 +258,7 @@ class _AddBookScreenState extends ConsumerState<AddBookScreen> {
           );
           if (choice == _DuplicateIsbnChoice.addCopy) {
             await repository.addCopy(existing.id, _copyDraft());
+            ref.invalidate(previousPersonNamesProvider);
             if (mounted) {
               context.go('/library/${existing.workId}');
             }
@@ -236,6 +288,9 @@ class _AddBookScreenState extends ConsumerState<AddBookScreen> {
           _editionDraft(isbn),
           copy: _includeCopy ? _copyDraft() : null,
         );
+        if (_includeCopy) {
+          ref.invalidate(previousPersonNamesProvider);
+        }
         if (mounted) {
           context.go('/library/${edition.workId}');
         }
@@ -248,15 +303,22 @@ class _AddBookScreenState extends ConsumerState<AddBookScreen> {
           edition: _editionDraft(isbn),
           copy: _copyDraft(),
         );
+        ref.invalidate(previousPersonNamesProvider);
         if (mounted) {
           context.go('/library');
         }
       }
     } on Object catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('${Strings.saveFailed} $error')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              error is LoanRepositoryException
+                  ? loanErrorMessage(error)
+                  : '${Strings.saveFailed} $error',
+            ),
+          ),
+        );
       }
     } finally {
       if (mounted) {
@@ -275,12 +337,21 @@ class _AddBookScreenState extends ConsumerState<AddBookScreen> {
   CopyDraft _copyDraft() {
     final priceText = _priceController.text.trim();
     return CopyDraft(
-      ownership: 'owned',
-      purchaseDate: _purchaseDate,
-      purchasePriceCents: priceText.isEmpty
-          ? null
-          : parsePriceToCents(priceText),
-      purchasePlace: _purchasePlaceController.text,
+      ownership: _ownership,
+      borrowDraft: _ownership == 'borrowed'
+          ? BorrowDraft(
+              personName: _borrowedFromController.text,
+              startedOn: _borrowStartedOn,
+              dueOn: _borrowDueOn,
+            )
+          : null,
+      purchaseDate: _ownership == 'owned' ? _purchaseDate : null,
+      purchasePriceCents: _ownership == 'owned' && priceText.isNotEmpty
+          ? parsePriceToCents(priceText)
+          : null,
+      purchasePlace: _ownership == 'owned'
+          ? _purchasePlaceController.text
+          : null,
     );
   }
 
@@ -292,6 +363,8 @@ class _AddBookScreenState extends ConsumerState<AddBookScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final includesCopy = !_isEditing && (!_isAddingEdition || _includeCopy);
+    final today = calendarDate(ref.watch(clockProvider)());
     if (_isLoading) {
       return Scaffold(
         appBar: AppBar(title: const Text(Strings.loading)),
@@ -310,127 +383,202 @@ class _AddBookScreenState extends ConsumerState<AddBookScreen> {
       ),
       body: Form(
         key: _formKey,
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            if (!_isAddingEdition) ...[
-              TextFormField(
-                key: const ValueKey('book-title'),
-                controller: _titleController,
-                decoration: const InputDecoration(labelText: Strings.title),
-                validator: (value) => value == null || value.trim().isEmpty
-                    ? Strings.titleRequired
-                    : null,
-              ),
-              const SizedBox(height: 16),
-              _NameEditor(
-                label: Strings.authors,
-                hint: Strings.addAuthor,
-                controller: _authorController,
-                names: _authors,
-                onAdd: () => _addName(_authorController, _authors),
-                onRemove: (name) => setState(() => _authors.remove(name)),
-              ),
-              const SizedBox(height: 16),
-              _NameEditor(
-                label: Strings.genres,
-                hint: Strings.addGenre,
-                controller: _genreController,
-                names: _genres,
-                onAdd: () => _addName(_genreController, _genres),
-                onRemove: (name) => setState(() => _genres.remove(name)),
-              ),
-              const SizedBox(height: 16),
-            ],
-            if (!_isEditing) ...[
-              TextFormField(
-                key: const ValueKey('book-isbn'),
-                controller: _isbnController,
-                decoration: const InputDecoration(labelText: Strings.isbn),
-                validator: _validateIsbn,
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _publisherController,
-                decoration: const InputDecoration(labelText: Strings.publisher),
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _pageCountController,
-                decoration: const InputDecoration(labelText: Strings.pageCount),
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                validator: _validatePageCount,
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _languageController,
-                decoration: const InputDecoration(labelText: Strings.language),
-              ),
-            ],
-            if (!_isAddingEdition) ...[
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _summaryController,
-                decoration: const InputDecoration(labelText: Strings.summary),
-                minLines: 2,
-                maxLines: 5,
-              ),
-            ],
-            if (_isAddingEdition)
-              SwitchListTile(
-                value: _includeCopy,
-                onChanged: (value) => setState(() => _includeCopy = value),
-                title: const Text(Strings.addCopyWithEdition),
-              ),
-            if (!_isEditing && (!_isAddingEdition || _includeCopy))
-              ExpansionTile(
-                title: const Text(Strings.purchase),
-                children: [
-                  ListTile(
-                    title: const Text(Strings.purchaseDate),
-                    subtitle: Text(
-                      _purchaseDate == null
-                          ? Strings.choosePurchaseDate
-                          : _dateLabel(_purchaseDate!),
-                    ),
-                    trailing: const Icon(Icons.calendar_today),
-                    onTap: _selectPurchaseDate,
+        child: SingleChildScrollView(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (!_isAddingEdition) ...[
+                  TextFormField(
+                    key: const ValueKey('book-title'),
+                    controller: _titleController,
+                    decoration: const InputDecoration(labelText: Strings.title),
+                    validator: (value) => value == null || value.trim().isEmpty
+                        ? Strings.titleRequired
+                        : null,
                   ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: TextFormField(
-                      key: const ValueKey('book-price'),
-                      controller: _priceController,
-                      decoration: const InputDecoration(
-                        labelText: Strings.price,
-                      ),
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      validator: _validatePrice,
+                  const SizedBox(height: 16),
+                  _NameEditor(
+                    label: Strings.authors,
+                    hint: Strings.addAuthor,
+                    controller: _authorController,
+                    names: _authors,
+                    onAdd: () => _addName(_authorController, _authors),
+                    onRemove: (name) => setState(() => _authors.remove(name)),
+                  ),
+                  const SizedBox(height: 16),
+                  _NameEditor(
+                    label: Strings.genres,
+                    hint: Strings.addGenre,
+                    controller: _genreController,
+                    names: _genres,
+                    onAdd: () => _addName(_genreController, _genres),
+                    onRemove: (name) => setState(() => _genres.remove(name)),
+                  ),
+                  const SizedBox(height: 16),
+                ],
+                if (!_isEditing) ...[
+                  TextFormField(
+                    key: const ValueKey('book-isbn'),
+                    controller: _isbnController,
+                    decoration: const InputDecoration(labelText: Strings.isbn),
+                    validator: _validateIsbn,
+                  ),
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    controller: _publisherController,
+                    decoration: const InputDecoration(
+                      labelText: Strings.publisher,
                     ),
                   ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                    child: TextFormField(
-                      controller: _purchasePlaceController,
-                      decoration: const InputDecoration(
-                        labelText: Strings.purchasePlace,
-                      ),
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    controller: _pageCountController,
+                    decoration: const InputDecoration(
+                      labelText: Strings.pageCount,
+                    ),
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    validator: _validatePageCount,
+                  ),
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    controller: _languageController,
+                    decoration: const InputDecoration(
+                      labelText: Strings.language,
                     ),
                   ),
                 ],
-              ),
-            const SizedBox(height: 16),
-            FilledButton(
-              key: const ValueKey('book-save'),
-              onPressed: _isSaving || _isLoading ? null : _submit,
-              child: _isSaving
-                  ? const Text(Strings.loading)
-                  : Text(_isEditing ? Strings.saveChanges : Strings.saveBook),
+                if (!_isAddingEdition) ...[
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    controller: _summaryController,
+                    decoration: const InputDecoration(
+                      labelText: Strings.summary,
+                    ),
+                    minLines: 2,
+                    maxLines: 5,
+                  ),
+                ],
+                if (_isAddingEdition)
+                  SwitchListTile(
+                    value: _includeCopy,
+                    onChanged: (value) => setState(() => _includeCopy = value),
+                    title: const Text(Strings.addCopyWithEdition),
+                  ),
+                if (includesCopy) ...[
+                  const SizedBox(height: 16),
+                  DropdownButtonFormField<String>(
+                    key: const ValueKey('copy-origin'),
+                    initialValue: _ownership,
+                    decoration: const InputDecoration(
+                      labelText: Strings.copyOrigin,
+                    ),
+                    items: const [
+                      DropdownMenuItem(
+                        value: 'owned',
+                        child: Text(Strings.ownedOrigin),
+                      ),
+                      DropdownMenuItem(
+                        value: 'borrowed',
+                        child: Text(Strings.borrowedOrigin),
+                      ),
+                    ],
+                    onChanged: (value) => setState(() => _ownership = value!),
+                  ),
+                  if (_ownership == 'borrowed') ...[
+                    PersonNameField(
+                      fieldKey: const ValueKey('borrow-person-name'),
+                      label: Strings.borrowedFromLabel,
+                      onChanged: (value) =>
+                          _borrowedFromController.text = value,
+                      validator: (value) =>
+                          value == null || value.trim().isEmpty
+                          ? Strings.loanPersonRequired
+                          : null,
+                    ),
+                    LoanDatePickerTile(
+                      key: const ValueKey('borrow-start-date'),
+                      label: Strings.borrowedStartDate,
+                      date: _borrowStartedOn,
+                      onTap: () => _selectBorrowDate(dueDate: false),
+                      errorMessage:
+                          _loanDateErrorsVisible &&
+                              _borrowStartedOn.isAfter(today)
+                          ? Strings.loanStartDateInFuture
+                          : null,
+                    ),
+                    LoanDatePickerTile(
+                      key: const ValueKey('borrow-due-date'),
+                      label: Strings.loanDueDate,
+                      date: _borrowDueOn,
+                      emptyLabel: Strings.noLoanDueDate,
+                      onTap: () => _selectBorrowDate(dueDate: true),
+                      onClear: _borrowDueOn == null
+                          ? null
+                          : () => setState(() => _borrowDueOn = null),
+                      errorMessage:
+                          _loanDateErrorsVisible &&
+                              _borrowDueOn != null &&
+                              _borrowDueOn!.isBefore(_borrowStartedOn)
+                          ? Strings.loanDueDateBeforeStart
+                          : null,
+                    ),
+                  ],
+                ],
+                if (includesCopy && _ownership == 'owned')
+                  ExpansionTile(
+                    title: const Text(Strings.purchase),
+                    children: [
+                      ListTile(
+                        title: const Text(Strings.purchaseDate),
+                        subtitle: Text(
+                          _purchaseDate == null
+                              ? Strings.choosePurchaseDate
+                              : _dateLabel(_purchaseDate!),
+                        ),
+                        trailing: const Icon(Icons.calendar_today),
+                        onTap: _selectPurchaseDate,
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: TextFormField(
+                          key: const ValueKey('book-price'),
+                          controller: _priceController,
+                          decoration: const InputDecoration(
+                            labelText: Strings.price,
+                          ),
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          validator: _validatePrice,
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                        child: TextFormField(
+                          controller: _purchasePlaceController,
+                          decoration: const InputDecoration(
+                            labelText: Strings.purchasePlace,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                const SizedBox(height: 16),
+                FilledButton(
+                  key: const ValueKey('book-save'),
+                  onPressed: _isSaving || _isLoading ? null : _submit,
+                  child: _isSaving
+                      ? const Text(Strings.loading)
+                      : Text(
+                          _isEditing ? Strings.saveChanges : Strings.saveBook,
+                        ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );

@@ -182,6 +182,85 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   }
 }
 
+class _PossessionBadges extends StatelessWidget {
+  const _PossessionBadges({required this.item});
+
+  final LibraryItem item;
+
+  @override
+  Widget build(BuildContext context) {
+    final badges = <Widget>[];
+    if (item.enRetard) {
+      badges.add(_PossessionBadge(label: Strings.overdueLoan, prominent: true));
+    }
+    if (item.lentPersonNames.isNotEmpty && badges.length < 2) {
+      badges.add(
+        _PossessionBadge(
+          label: Strings.lentBadge(
+            item.lentPersonNames.first,
+            item.nextLentDueOn,
+          ),
+        ),
+      );
+    }
+    if (item.borrowedPersonNames.isNotEmpty && badges.length < 2) {
+      badges.add(
+        _PossessionBadge(
+          label: Strings.borrowedBadge(
+            item.borrowedPersonNames.first,
+            item.nextBorrowedDueOn,
+          ),
+        ),
+      );
+    }
+    if (badges.isEmpty && item.rendu) {
+      badges.add(_PossessionBadge(label: Strings.loanReturned, discreet: true));
+    }
+    if (badges.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Wrap(spacing: 4, runSpacing: 0, children: badges),
+    );
+  }
+}
+
+class _PossessionBadge extends StatelessWidget {
+  const _PossessionBadge({
+    required this.label,
+    this.prominent = false,
+    this.discreet = false,
+  });
+
+  final String label;
+  final bool prominent;
+  final bool discreet;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Chip(
+      visualDensity: VisualDensity.compact,
+      labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+      backgroundColor: prominent
+          ? colors.errorContainer
+          : discreet
+          ? colors.surfaceContainerHighest
+          : colors.secondaryContainer,
+      label: Text(
+        label,
+        style: TextStyle(
+          color: prominent
+              ? colors.onErrorContainer
+              : colors.onSecondaryContainer,
+          fontWeight: prominent ? FontWeight.bold : FontWeight.normal,
+        ),
+      ),
+    );
+  }
+}
+
 class _EmptyLibrary extends StatelessWidget {
   const _EmptyLibrary({required this.onAddBook});
 
@@ -257,6 +336,7 @@ class _LibraryList extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (authorNames.isNotEmpty) Text(authorNames),
+              _PossessionBadges(item: item),
               Row(
                 children: [
                   Icon(_statusIcon(item.status), size: 16),
@@ -368,6 +448,19 @@ class _ActiveFilterChips extends StatelessWidget {
                 ),
               ),
             ),
+          for (final flag in query.possessionFlags)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: InputChip(
+                key: ValueKey('active-possession-${flag.name}'),
+                label: Text(_possessionLabel(flag)),
+                onDeleted: () => onChanged(
+                  query.copyWith(
+                    possessionFlags: {...query.possessionFlags}..remove(flag),
+                  ),
+                ),
+              ),
+            ),
           if (query.minimumRatingHalfStars case final minimum?)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -405,6 +498,9 @@ class _LibraryFilterSheet extends StatefulWidget {
 
 class _LibraryFilterSheetState extends State<_LibraryFilterSheet> {
   late final Set<LibraryStatus> _statuses = {...widget.initialQuery.statuses};
+  late final Set<LibraryPossessionFlag> _possessionFlags = {
+    ...widget.initialQuery.possessionFlags,
+  };
   late final Set<String> _genreIds = {...widget.initialQuery.genreIds};
   late int? _minimumRating = widget.initialQuery.minimumRatingHalfStars;
 
@@ -424,74 +520,105 @@ class _LibraryFilterSheetState extends State<_LibraryFilterSheet> {
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              Strings.filterLibrary,
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            const SizedBox(height: 16),
-            Text(Strings.allStatuses),
-            Wrap(
-              spacing: 8,
-              children: [
-                for (final status in LibraryStatus.values)
-                  FilterChip(
-                    key: ValueKey('filter-status-${status.name}'),
-                    label: Text(_statusLabel(status)),
-                    selected: _statuses.contains(status),
-                    onSelected: (selected) => setState(() {
-                      if (selected) {
-                        _statuses.add(status);
-                      } else {
-                        _statuses.remove(status);
-                      }
-                    }),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(Strings.genres),
-            if (genres.isEmpty)
-              const Text(Strings.noGenresAvailable)
-            else
-              Wrap(
-                spacing: 8,
-                children: [
-                  for (final entry in genres.entries)
-                    FilterChip(
-                      key: ValueKey('filter-genre-${entry.key}'),
-                      label: Text(entry.value),
-                      selected: _genreIds.contains(entry.key),
-                      onSelected: (selected) => setState(() {
-                        if (selected) {
-                          _genreIds.add(entry.key);
-                        } else {
-                          _genreIds.remove(entry.key);
-                        }
-                      }),
+            Flexible(
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      Strings.filterLibrary,
+                      style: Theme.of(context).textTheme.titleLarge,
                     ),
-                ],
-              ),
-            const SizedBox(height: 8),
-            Text(Strings.minimumRating),
-            Wrap(
-              spacing: 8,
-              children: [
-                ChoiceChip(
-                  key: const ValueKey('filter-rating-none'),
-                  label: const Text(Strings.allRatings),
-                  selected: _minimumRating == null,
-                  onSelected: (_) => setState(() => _minimumRating = null),
+                    const SizedBox(height: 16),
+                    Text(Strings.allStatuses),
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        for (final status in LibraryStatus.values)
+                          FilterChip(
+                            key: ValueKey('filter-status-${status.name}'),
+                            label: Text(_statusLabel(status)),
+                            selected: _statuses.contains(status),
+                            onSelected: (selected) => setState(() {
+                              if (selected) {
+                                _statuses.add(status);
+                              } else {
+                                _statuses.remove(status);
+                              }
+                            }),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Text(Strings.possession),
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        for (final flag in LibraryPossessionFlag.values)
+                          FilterChip(
+                            key: ValueKey('filter-possession-${flag.name}'),
+                            label: Text(_possessionLabel(flag)),
+                            selected: _possessionFlags.contains(flag),
+                            onSelected: (selected) => setState(() {
+                              if (selected) {
+                                _possessionFlags.add(flag);
+                              } else {
+                                _possessionFlags.remove(flag);
+                              }
+                            }),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Text(Strings.genres),
+                    if (genres.isEmpty)
+                      const Text(Strings.noGenresAvailable)
+                    else
+                      Wrap(
+                        spacing: 8,
+                        children: [
+                          for (final entry in genres.entries)
+                            FilterChip(
+                              key: ValueKey('filter-genre-${entry.key}'),
+                              label: Text(entry.value),
+                              selected: _genreIds.contains(entry.key),
+                              onSelected: (selected) => setState(() {
+                                if (selected) {
+                                  _genreIds.add(entry.key);
+                                } else {
+                                  _genreIds.remove(entry.key);
+                                }
+                              }),
+                            ),
+                        ],
+                      ),
+                    const SizedBox(height: 8),
+                    Text(Strings.minimumRating),
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        ChoiceChip(
+                          key: const ValueKey('filter-rating-none'),
+                          label: const Text(Strings.allRatings),
+                          selected: _minimumRating == null,
+                          onSelected: (_) =>
+                              setState(() => _minimumRating = null),
+                        ),
+                        for (var rating = 1; rating <= 10; rating++)
+                          ChoiceChip(
+                            key: ValueKey('filter-rating-$rating'),
+                            label: Text(Strings.formatRating(rating)),
+                            selected: _minimumRating == rating,
+                            onSelected: (_) =>
+                                setState(() => _minimumRating = rating),
+                          ),
+                      ],
+                    ),
+                  ],
                 ),
-                for (var rating = 1; rating <= 10; rating++)
-                  ChoiceChip(
-                    key: ValueKey('filter-rating-$rating'),
-                    label: Text(Strings.formatRating(rating)),
-                    selected: _minimumRating == rating,
-                    onSelected: (_) => setState(() => _minimumRating = rating),
-                  ),
-              ],
+              ),
             ),
             const SizedBox(height: 20),
             Row(
@@ -512,6 +639,7 @@ class _LibraryFilterSheetState extends State<_LibraryFilterSheet> {
                       LibraryQuery(
                         text: widget.initialQuery.text,
                         statuses: _statuses,
+                        possessionFlags: _possessionFlags,
                         genreIds: _genreIds,
                         minimumRatingHalfStars: _minimumRating,
                         sort: widget.initialQuery.sort,
@@ -554,5 +682,14 @@ String _sortLabel(LibrarySort sort) => switch (sort) {
 
 bool _hasActiveFilters(LibraryQuery query) =>
     query.statuses.isNotEmpty ||
+    query.possessionFlags.isNotEmpty ||
     query.genreIds.isNotEmpty ||
     query.minimumRatingHalfStars != null;
+
+String _possessionLabel(LibraryPossessionFlag flag) => switch (flag) {
+  LibraryPossessionFlag.possede => Strings.filterPossessed,
+  LibraryPossessionFlag.pretee => Strings.filterLent,
+  LibraryPossessionFlag.empruntee => Strings.filterBorrowed,
+  LibraryPossessionFlag.enRetard => Strings.filterOverdue,
+  LibraryPossessionFlag.rendu => Strings.filterReturned,
+};

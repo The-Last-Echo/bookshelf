@@ -18,6 +18,8 @@
   et ses exemplaires. Il est possible d'ajouter des exemplaires et des éditions.
 - Un ISBN déjà présent permet d'ajouter un exemplaire au livre existant ou de
   créer quand même une nouvelle œuvre.
+- Il est possible de prêter, rendre et emprunter des exemplaires ; les retards
+  sont signalés et la bibliothèque peut être filtrée selon la possession.
 
 ### Modifié
 

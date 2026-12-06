@@ -50,6 +50,10 @@ final watchLoansForWorkProvider = StreamProvider.family<List<Loan>, String>((
   return ref.watch(loanRepositoryProvider).watchLoansForWork(workId);
 });
 
+final previousPersonNamesProvider = FutureProvider<List<String>>((ref) {
+  return ref.watch(loanRepositoryProvider).previousPersonNames();
+});
+
 final watchReadingsProvider =
     StreamProvider.family<List<ReadingWithProgress>, String>((ref, workId) {
       return ref.watch(readingRepositoryProvider).watchReadings(workId);

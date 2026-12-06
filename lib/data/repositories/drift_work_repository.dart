@@ -343,7 +343,11 @@ class DriftWorkRepository implements WorkRepository {
         enRetard: holdings.enRetard,
         rendu: holdings.rendu,
         loanPersonNames: holdings.personNames,
+        lentPersonNames: holdings.lentPersonNames,
+        borrowedPersonNames: holdings.borrowedPersonNames,
         nextDueOn: holdings.nextDueOn,
+        nextLentDueOn: holdings.nextLentDueOn,
+        nextBorrowedDueOn: holdings.nextBorrowedDueOn,
       );
     }).toList();
   }

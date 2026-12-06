@@ -3,11 +3,18 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/providers.dart';
+import '../../core/loan_error_messages.dart';
 import '../../core/strings.dart';
 import '../../domain/models/copy.dart';
+import '../../domain/models/loan.dart';
+import '../../domain/models/loan_rules.dart';
 import '../../domain/models/reading.dart';
 import '../../domain/models/work_detail.dart';
 import '../../domain/price.dart';
+import '../../domain/repositories/loan_errors.dart';
+import '../loans/loan_date_picker_tile.dart';
+import '../loans/person_name_field.dart';
+import 'loan_widgets.dart';
 import '../reading/reading_section.dart';
 
 class BookDetailScreen extends ConsumerWidget {
@@ -87,11 +94,18 @@ class BookDetailScreen extends ConsumerWidget {
     }
     try {
       await ref.read(workRepositoryProvider).addCopy(editionId, draft);
+      ref.invalidate(previousPersonNamesProvider);
     } on Object catch (error) {
       if (context.mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('${Strings.addFailed} $error')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              error is LoanRepositoryException
+                  ? loanErrorMessage(error)
+                  : '${Strings.addFailed} $error',
+            ),
+          ),
+        );
       }
     }
   }
@@ -151,6 +165,9 @@ class _WorkDetailBody extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final work = detail.work;
     final readings = ref.watch(watchReadingsProvider(work.id)).asData?.value;
+    final loansValue = ref.watch(watchLoansForWorkProvider(work.id));
+    final loans = loansValue.asData?.value;
+    final today = ref.watch(clockProvider)();
     final displayedRating = readings == null
         ? null
         : displayedRatingForWork(readings.map((item) => item.reading));
@@ -183,8 +200,16 @@ class _WorkDetailBody extends ConsumerWidget {
         for (final editionDetail in detail.editions)
           _EditionCard(
             detail: editionDetail,
+            loans: loans,
+            today: today,
             onAddCopy: () => onAddCopy(editionDetail.edition.id),
           ),
+        if (loansValue.hasError)
+          Text(
+            Strings.loanOperationFailed,
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          ),
+        if (loans != null) LoanHistorySection(loans: loans, today: today),
         const SizedBox(height: 8),
         OutlinedButton.icon(
           onPressed: onAddEdition,
@@ -197,9 +222,16 @@ class _WorkDetailBody extends ConsumerWidget {
 }
 
 class _EditionCard extends StatelessWidget {
-  const _EditionCard({required this.detail, required this.onAddCopy});
+  const _EditionCard({
+    required this.detail,
+    required this.loans,
+    required this.today,
+    required this.onAddCopy,
+  });
 
   final EditionDetail detail;
+  final List<Loan>? loans;
+  final DateTime today;
   final VoidCallback onAddCopy;
 
   @override
@@ -224,10 +256,6 @@ class _EditionCard extends StatelessWidget {
             ),
             _OptionalValue(Strings.language, edition.language),
             const SizedBox(height: 12),
-            for (var index = 0; index < detail.copies.length; index++) ...[
-              if (index > 0) const Divider(),
-              _CopyDetails(copy: detail.copies[index]),
-            ],
             Align(
               alignment: Alignment.centerRight,
               child: TextButton.icon(
@@ -236,29 +264,18 @@ class _EditionCard extends StatelessWidget {
                 label: const Text(Strings.addCopy),
               ),
             ),
+            for (var index = 0; index < detail.copies.length; index++) ...[
+              if (index > 0) const Divider(),
+              LoanCopyDetails(
+                copy: detail.copies[index],
+                copyNumber: index + 1,
+                loans: loans,
+                today: today,
+              ),
+            ],
           ],
         ),
       ),
-    );
-  }
-}
-
-class _CopyDetails extends StatelessWidget {
-  const _CopyDetails({required this.copy});
-
-  final Copy copy;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (copy.purchaseDate != null)
-          _OptionalValue(Strings.purchasedOn, _dateLabel(copy.purchaseDate!)),
-        if (copy.purchasePriceCents != null)
-          _OptionalValue(Strings.price, _formatPrice(copy.purchasePriceCents!)),
-        _OptionalValue(Strings.purchasePlace, copy.purchasePlace),
-      ],
     );
   }
 }
@@ -285,29 +302,29 @@ String _dateLabel(DateTime date) {
   return Strings.formatDate(date);
 }
 
-String _formatPrice(int cents) {
-  final euros = cents ~/ 100;
-  final remainingCents = (cents % 100).toString().padLeft(2, '0');
-  return '$euros,$remainingCents €';
-}
-
-class _AddCopyDialog extends StatefulWidget {
+class _AddCopyDialog extends ConsumerStatefulWidget {
   const _AddCopyDialog();
 
   @override
-  State<_AddCopyDialog> createState() => _AddCopyDialogState();
+  ConsumerState<_AddCopyDialog> createState() => _AddCopyDialogState();
 }
 
-class _AddCopyDialogState extends State<_AddCopyDialog> {
+class _AddCopyDialogState extends ConsumerState<_AddCopyDialog> {
   final _formKey = GlobalKey<FormState>();
   final _priceController = TextEditingController();
   final _placeController = TextEditingController();
+  final _personNameController = TextEditingController();
+  String _ownership = 'owned';
   DateTime? _purchaseDate;
+  late DateTime _startedOn = calendarDate(ref.read(clockProvider)());
+  DateTime? _dueOn;
+  bool _dateErrorsVisible = false;
 
   @override
   void dispose() {
     _priceController.dispose();
     _placeController.dispose();
+    _personNameController.dispose();
     super.dispose();
   }
 
@@ -326,10 +343,12 @@ class _AddCopyDialogState extends State<_AddCopyDialog> {
   }
 
   Future<void> _selectDate() async {
-    final today = DateTime.now();
+    final today = localLoanDate(calendarDate(ref.read(clockProvider)()));
     final date = await showDatePicker(
       context: context,
-      initialDate: _purchaseDate ?? today,
+      initialDate: _purchaseDate == null
+          ? today
+          : localLoanDate(_purchaseDate!),
       firstDate: DateTime(1800),
       lastDate: DateTime(2100),
       helpText: Strings.datePickerHelp,
@@ -343,58 +362,154 @@ class _AddCopyDialogState extends State<_AddCopyDialog> {
     }
   }
 
+  Future<void> _selectLoanDate({required bool dueDate}) async {
+    final initial = dueDate ? (_dueOn ?? _startedOn) : _startedOn;
+    final date = await showDatePicker(
+      context: context,
+      initialDate: localLoanDate(initial),
+      firstDate: DateTime(1800),
+      lastDate: DateTime(2100),
+      helpText: dueDate ? Strings.loanDueDate : Strings.borrowedStartDate,
+      cancelText: Strings.cancel,
+      confirmText: Strings.confirm,
+    );
+    if (date != null && mounted) {
+      setState(() {
+        if (dueDate) {
+          _dueOn = calendarDate(date);
+        } else {
+          _startedOn = calendarDate(date);
+        }
+      });
+    }
+  }
+
   void _save() {
+    setState(() => _dateErrorsVisible = true);
     if (!_formKey.currentState!.validate()) {
+      return;
+    }
+    if (_ownership == 'borrowed' &&
+        (_startedOn.isAfter(calendarDate(ref.read(clockProvider)())) ||
+            (_dueOn != null && _dueOn!.isBefore(_startedOn)))) {
       return;
     }
     final price = _priceController.text.trim();
     Navigator.pop(
       context,
       CopyDraft(
-        ownership: 'owned',
-        purchaseDate: _purchaseDate,
-        purchasePriceCents: price.isEmpty ? null : parsePriceToCents(price),
-        purchasePlace: _placeController.text,
+        ownership: _ownership,
+        borrowDraft: _ownership == 'borrowed'
+            ? BorrowDraft(
+                personName: _personNameController.text,
+                startedOn: _startedOn,
+                dueOn: _dueOn,
+              )
+            : null,
+        purchaseDate: _ownership == 'owned' ? _purchaseDate : null,
+        purchasePriceCents: _ownership == 'owned' && price.isNotEmpty
+            ? parsePriceToCents(price)
+            : null,
+        purchasePlace: _ownership == 'owned' ? _placeController.text : null,
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final today = calendarDate(ref.watch(clockProvider)());
     return AlertDialog(
+      key: const ValueKey('add-copy-dialog'),
       title: const Text(Strings.addCopy),
       content: Form(
         key: _formKey,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text(Strings.purchaseDate),
-              subtitle: Text(
-                _purchaseDate == null
-                    ? Strings.choosePurchaseDate
-                    : _dateLabel(_purchaseDate!),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DropdownButtonFormField<String>(
+                key: const ValueKey('copy-origin'),
+                initialValue: _ownership,
+                decoration: const InputDecoration(
+                  labelText: Strings.copyOrigin,
+                ),
+                items: const [
+                  DropdownMenuItem(
+                    value: 'owned',
+                    child: Text(Strings.ownedOrigin),
+                  ),
+                  DropdownMenuItem(
+                    value: 'borrowed',
+                    child: Text(Strings.borrowedOrigin),
+                  ),
+                ],
+                onChanged: (value) => setState(() => _ownership = value!),
               ),
-              onTap: _selectDate,
-            ),
-            TextFormField(
-              key: const ValueKey('copy-price'),
-              controller: _priceController,
-              decoration: const InputDecoration(labelText: Strings.price),
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              validator: _validatePrice,
-            ),
-            TextFormField(
-              key: const ValueKey('copy-place'),
-              controller: _placeController,
-              decoration: const InputDecoration(
-                labelText: Strings.purchasePlace,
-              ),
-            ),
-          ],
+              if (_ownership == 'borrowed') ...[
+                PersonNameField(
+                  fieldKey: const ValueKey('borrow-person-name'),
+                  label: Strings.borrowedFromLabel,
+                  onChanged: (value) => _personNameController.text = value,
+                  validator: (value) => value == null || value.trim().isEmpty
+                      ? Strings.loanPersonRequired
+                      : null,
+                ),
+                LoanDatePickerTile(
+                  key: const ValueKey('borrow-start-date'),
+                  label: Strings.borrowedStartDate,
+                  date: _startedOn,
+                  onTap: () => _selectLoanDate(dueDate: false),
+                  errorMessage: _dateErrorsVisible && _startedOn.isAfter(today)
+                      ? Strings.loanStartDateInFuture
+                      : null,
+                ),
+                LoanDatePickerTile(
+                  key: const ValueKey('borrow-due-date'),
+                  label: Strings.loanDueDate,
+                  date: _dueOn,
+                  emptyLabel: Strings.noLoanDueDate,
+                  onTap: () => _selectLoanDate(dueDate: true),
+                  onClear: _dueOn == null
+                      ? null
+                      : () => setState(() => _dueOn = null),
+                  errorMessage:
+                      _dateErrorsVisible &&
+                          _dueOn != null &&
+                          _dueOn!.isBefore(_startedOn)
+                      ? Strings.loanDueDateBeforeStart
+                      : null,
+                ),
+              ],
+              if (_ownership == 'owned') ...[
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text(Strings.purchaseDate),
+                  subtitle: Text(
+                    _purchaseDate == null
+                        ? Strings.choosePurchaseDate
+                        : _dateLabel(_purchaseDate!),
+                  ),
+                  onTap: _selectDate,
+                ),
+                TextFormField(
+                  key: const ValueKey('copy-price'),
+                  controller: _priceController,
+                  decoration: const InputDecoration(labelText: Strings.price),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  validator: _validatePrice,
+                ),
+                TextFormField(
+                  key: const ValueKey('copy-place'),
+                  controller: _placeController,
+                  decoration: const InputDecoration(
+                    labelText: Strings.purchasePlace,
+                  ),
+                ),
+              ],
+            ],
+          ),
         ),
       ),
       actions: [
@@ -402,7 +517,11 @@ class _AddCopyDialogState extends State<_AddCopyDialog> {
           onPressed: () => Navigator.pop(context),
           child: const Text(Strings.cancel),
         ),
-        FilledButton(onPressed: _save, child: const Text(Strings.saveBook)),
+        FilledButton(
+          key: const ValueKey('copy-dialog-save'),
+          onPressed: _save,
+          child: const Text(Strings.saveBook),
+        ),
       ],
     );
   }

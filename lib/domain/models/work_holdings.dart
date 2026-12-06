@@ -10,7 +10,11 @@ class WorkHoldings {
     required this.enRetard,
     required this.rendu,
     required this.personNames,
+    required this.lentPersonNames,
+    required this.borrowedPersonNames,
     required this.nextDueOn,
+    required this.nextLentDueOn,
+    required this.nextBorrowedDueOn,
   });
 
   final bool possede;
@@ -19,7 +23,11 @@ class WorkHoldings {
   final bool enRetard;
   final bool rendu;
   final List<String> personNames;
+  final List<String> lentPersonNames;
+  final List<String> borrowedPersonNames;
   final DateTime? nextDueOn;
+  final DateTime? nextLentDueOn;
+  final DateTime? nextBorrowedDueOn;
 }
 
 WorkHoldings calculateWorkHoldings({
@@ -41,17 +49,35 @@ WorkHoldings calculateWorkHoldings({
   final activeLoans = workLoans
       .where((loan) => loan.returnedOn == null)
       .toList();
-  final namesByLowerCase = <String, String>{};
-  for (final loan in activeLoans) {
-    namesByLowerCase.putIfAbsent(
-      loan.personName.trim().toLowerCase(),
-      () => loan.personName.trim(),
-    );
-  }
-  final personNames = namesByLowerCase.values.toList()
-    ..sort((left, right) => left.toLowerCase().compareTo(right.toLowerCase()));
+  final lentPersonNames = _uniquePersonNames(
+    activeLoans
+        .where((loan) => loan.direction == LoanDirection.lent)
+        .map((loan) => loan.personName),
+  );
+  final borrowedPersonNames = _uniquePersonNames(
+    activeLoans
+        .where((loan) => loan.direction == LoanDirection.borrowed)
+        .map((loan) => loan.personName),
+  );
+  final personNames = _uniquePersonNames(
+    activeLoans.map((loan) => loan.personName),
+  );
   final dueDates =
       activeLoans.map((loan) => loan.dueOn).whereType<DateTime>().toList()
+        ..sort();
+  final lentDueDates =
+      activeLoans
+          .where((loan) => loan.direction == LoanDirection.lent)
+          .map((loan) => loan.dueOn)
+          .whereType<DateTime>()
+          .toList()
+        ..sort();
+  final borrowedDueDates =
+      activeLoans
+          .where((loan) => loan.direction == LoanDirection.borrowed)
+          .map((loan) => loan.dueOn)
+          .whereType<DateTime>()
+          .toList()
         ..sort();
 
   return WorkHoldings(
@@ -67,6 +93,20 @@ WorkHoldings calculateWorkHoldings({
         holdings.isNotEmpty &&
         holdings.every((holding) => holding.status == CopyHoldingStatus.rendue),
     personNames: List.unmodifiable(personNames),
+    lentPersonNames: List.unmodifiable(lentPersonNames),
+    borrowedPersonNames: List.unmodifiable(borrowedPersonNames),
     nextDueOn: dueDates.firstOrNull,
+    nextLentDueOn: lentDueDates.firstOrNull,
+    nextBorrowedDueOn: borrowedDueDates.firstOrNull,
   );
+}
+
+List<String> _uniquePersonNames(Iterable<String> values) {
+  final names = <String, String>{};
+  for (final value in values) {
+    final name = value.trim();
+    names.putIfAbsent(name.toLowerCase(), () => name);
+  }
+  return names.values.toList()
+    ..sort((left, right) => left.toLowerCase().compareTo(right.toLowerCase()));
 }

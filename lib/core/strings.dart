@@ -124,6 +124,85 @@ class Strings {
   static const pageCountLabel = 'Pages';
   static const purchasedOn = 'Acheté le';
 
+  static const copyOrigin = 'Origine de l’exemplaire';
+  static const ownedOrigin = 'Je le possède';
+  static const borrowedOrigin = 'Je l’emprunte';
+  static String copyNumber(int number) => 'Exemplaire $number';
+  static const copyOwned = 'À moi';
+  static const lendCopy = 'Prêter';
+  static const lentToLabel = 'Prêté à';
+  static const borrowedFromLabel = 'Emprunté à';
+  static const loanPersonTo = 'Prêté à';
+  static const loanPersonFrom = 'Emprunté à';
+  static const loanSince = 'depuis';
+  static const loanStartDate = 'Date du prêt';
+  static const borrowedStartDate = 'Date d’emprunt';
+  static const loanDueDate = 'À rendre le';
+  static const loanReturnDate = 'Date de retour';
+  static const chooseLoanDueDate = 'Choisir une date de retour prévue';
+  static const noLoanDueDate = 'Aucune date de retour prévue';
+  static const clearLoanDueDate = 'Effacer la date de retour prévue';
+  static const overdueLoan = 'En retard';
+  static const markLoanReturned = 'Marquer comme rendu';
+  static const returnBorrowedCopy = 'Rendre le livre';
+  static const editLoanDueDate = 'Modifier le retour prévu';
+  static const loanHistory = 'Historique des prêts';
+  static const loanOngoing = 'En cours';
+  static const loanReturned = 'Rendu';
+  static const deleteLoan = 'Supprimer le prêt';
+  static const confirmDeleteLoanTitle = 'Supprimer ce prêt ?';
+  static const confirmDeleteLoan =
+      'Ce prêt sera retiré de l’historique. Cette action est définitive.';
+  static const loanPersonRequired = 'Le nom de la personne est obligatoire.';
+  static const loanStartDateInFuture =
+      'La date du prêt ne peut pas être dans le futur.';
+  static const loanDueDateBeforeStart =
+      'La date de retour prévue ne peut pas précéder le début du prêt.';
+  static const loanReturnDateBeforeStart =
+      'La date de retour ne peut pas précéder le début du prêt.';
+  static const loanReturnDateInFuture =
+      'La date de retour ne peut pas être dans le futur.';
+  static const loanCopyNotFound = 'Cet exemplaire est introuvable.';
+  static const loanCopyNotOwned = 'Cet exemplaire ne vous appartient pas.';
+  static const loanCopyNotBorrowed =
+      'Cet exemplaire n’est pas enregistré comme emprunté.';
+  static const loanAlreadyInProgress =
+      'Un prêt est déjà en cours pour cet exemplaire.';
+  static const loanNotFound = 'Ce prêt est introuvable.';
+  static const loanAlreadyReturned = 'Ce prêt a déjà été rendu.';
+  static const borrowedCopyRequiresLoan =
+      'Un exemplaire emprunté doit avoir un emprunt associé.';
+  static const ownedCopyCannotHaveLoan =
+      'Un exemplaire possédé ne peut pas recevoir un emprunt.';
+  static const borrowedLoanCannotBeDeleted =
+      'Un emprunt ne peut pas être supprimé.';
+  static const invalidCopyOrigin = 'L’origine de cet exemplaire est invalide.';
+  static const loanOperationFailed = 'Impossible de modifier ce prêt.';
+  static const loanSuggestionsUnavailable =
+      'Les suggestions de noms sont indisponibles.';
+  static const possession = 'Possession';
+  static const filterPossessed = 'Possédés';
+  static const filterLent = 'Prêtés';
+  static const filterBorrowed = 'Empruntés';
+  static const filterOverdue = 'En retard';
+  static const filterReturned = 'Rendus';
+  static const loanStatusReturnedOn = 'Rendu le';
+  static String loanStartLabel(DateTime date) =>
+      'depuis le ${formatDate(date)}';
+  static String loanDueLabel(DateTime date) =>
+      'à rendre le ${formatDate(date)}';
+  static String lentTo(String name) => '$loanPersonTo $name';
+  static String borrowedFrom(String name) => '$loanPersonFrom $name';
+  static String lentBadge(String name, DateTime? dueOn) =>
+      dueOn == null ? lentTo(name) : '${lentTo(name)} · ${formatDate(dueOn)}';
+  static String borrowedBadge(String name, DateTime? dueOn) => dueOn == null
+      ? borrowedFrom(name)
+      : '${borrowedFrom(name)} · ${formatDate(dueOn)}';
+  static String loanStatusLabel(String direction, String name) =>
+      '$direction $name';
+  static String loanHistoryTitle(String direction, String name) =>
+      '$direction $name';
+
   static const reading = 'Lecture';
   static const startReading = 'Commencer la lecture';
   static const markAsRead = 'Marquer comme lu';

@@ -52,11 +52,17 @@ class LibraryItem {
     this.enRetard = false,
     this.rendu = false,
     List<String> loanPersonNames = const [],
+    List<String> lentPersonNames = const [],
+    List<String> borrowedPersonNames = const [],
     this.nextDueOn,
+    this.nextLentDueOn,
+    this.nextBorrowedDueOn,
   }) : authors = List.unmodifiable(authors),
        genres = List.unmodifiable(genres),
        isbns = List.unmodifiable(isbns),
-       loanPersonNames = List.unmodifiable(loanPersonNames);
+       loanPersonNames = List.unmodifiable(loanPersonNames),
+       lentPersonNames = List.unmodifiable(lentPersonNames),
+       borrowedPersonNames = List.unmodifiable(borrowedPersonNames);
 
   final Work work;
   final List<Author> authors;
@@ -74,7 +80,11 @@ class LibraryItem {
   final bool enRetard;
   final bool rendu;
   final List<String> loanPersonNames;
+  final List<String> lentPersonNames;
+  final List<String> borrowedPersonNames;
   final DateTime? nextDueOn;
+  final DateTime? nextLentDueOn;
+  final DateTime? nextBorrowedDueOn;
 
   bool hasPossessionFlag(LibraryPossessionFlag flag) => switch (flag) {
     LibraryPossessionFlag.possede => possede,
