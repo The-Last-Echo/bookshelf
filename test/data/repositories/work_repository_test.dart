@@ -74,6 +74,24 @@ void main() {
     expect(copy.condition, isNull);
   });
 
+  test('normalizes a late local purchase date to its calendar date', () async {
+    await repository.createWork(
+      title: 'Late purchase',
+      authors: [],
+      genres: [],
+      summary: '',
+      edition: const EditionDraft(),
+      copy: CopyDraft(
+        ownership: 'owned',
+        purchaseDate: DateTime(2026, 6, 18, 23, 30),
+      ),
+    );
+
+    final copy = await database.select(database.copies).getSingle();
+    expect(copy.purchaseDate, DateTime.utc(2026, 6, 18));
+    expect(copy.purchaseDate!.isUtc, isTrue);
+  });
+
   test('rolls back all rows when edition ID generation fails', () async {
     var generatedIds = 0;
     final failingRepository = DriftWorkRepository(

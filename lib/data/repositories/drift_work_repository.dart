@@ -125,7 +125,7 @@ class DriftWorkRepository implements WorkRepository {
                   id: Value(_idGenerator()),
                   editionId: editionId,
                   ownership: copy.ownership,
-                  purchaseDate: Value(copy.purchaseDate),
+                  purchaseDate: Value(_calendarDate(copy.purchaseDate)),
                   purchasePriceCents: Value(copy.purchasePriceCents),
                   currency: Value(copy.currency),
                   purchasePlace: Value(_optionalText(copy.purchasePlace)),
@@ -468,7 +468,7 @@ class DriftWorkRepository implements WorkRepository {
             id: Value(_idGenerator()),
             editionId: editionId,
             ownership: copy.ownership,
-            purchaseDate: Value(copy.purchaseDate),
+            purchaseDate: Value(_calendarDate(copy.purchaseDate)),
             purchasePriceCents: Value(copy.purchasePriceCents),
             currency: Value(copy.currency),
             purchasePlace: Value(_optionalText(copy.purchasePlace)),
@@ -642,6 +642,9 @@ class DriftWorkRepository implements WorkRepository {
   );
 
   DateTime _now() => _clock().toUtc();
+
+  DateTime? _calendarDate(DateTime? value) =>
+      value == null ? null : DateTime.utc(value.year, value.month, value.day);
 
   String _validatedTitle(String title) {
     final storedTitle = title.trim();

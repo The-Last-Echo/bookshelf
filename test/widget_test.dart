@@ -244,7 +244,10 @@ void main() {
     expect(find.text('${Strings.publisher} : Éditeur'), findsOneWidget);
     expect(find.text('${Strings.pageCountLabel} : 250'), findsOneWidget);
     expect(find.text('${Strings.language} : Français'), findsOneWidget);
-    expect(find.text('${Strings.purchasedOn} : 02/01/2026'), findsOneWidget);
+    expect(
+      find.text('${Strings.purchasedOn} : 2 janvier 2026'),
+      findsOneWidget,
+    );
     expect(find.text('${Strings.price} : 12,50 €'), findsOneWidget);
     expect(find.text('${Strings.purchasePlace} : Librairie'), findsOneWidget);
   });

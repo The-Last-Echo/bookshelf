@@ -277,6 +277,45 @@ void main() {
     );
   });
 
+  test('rejects a future finish date', () async {
+    final workId = await createWork();
+    final reading = await repository.startReading(
+      workId,
+      DateTime(2026, 6, 10),
+    );
+
+    await expectLater(
+      repository.finishReading(reading.id, DateTime(2026, 6, 21)),
+      throwsA(isA<ReadingDateInFutureException>()),
+    );
+  });
+
+  test('rejects a future abandonment date', () async {
+    final workId = await createWork();
+    final reading = await repository.startReading(
+      workId,
+      DateTime(2026, 6, 10),
+    );
+
+    await expectLater(
+      repository.abandonReading(reading.id, DateTime(2026, 6, 21)),
+      throwsA(isA<ReadingDateInFutureException>()),
+    );
+  });
+
+  test('rejects abandoning before the start date', () async {
+    final workId = await createWork();
+    final reading = await repository.startReading(
+      workId,
+      DateTime(2026, 6, 10),
+    );
+
+    await expectLater(
+      repository.abandonReading(reading.id, DateTime(2026, 6, 9)),
+      throwsA(isA<InvalidReadingDateRangeException>()),
+    );
+  });
+
   test('abandons with finishedAt and cannot be rated', () async {
     final workId = await createWork();
     final reading = await repository.startReading(workId, DateTime(2026, 6, 1));

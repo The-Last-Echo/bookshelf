@@ -4,6 +4,8 @@
 
 ### Ajouté
 
+- Le suivi de lecture est accessible depuis la fiche d’un livre, avec progression,
+  historique et notes en demi-étoiles.
 - La bibliothèque permet de rechercher des livres et d'en ajouter manuellement
   avec validation de l'ISBN ; les données sont conservées dans une base locale.
 - Les champs facultatifs restent absents lorsqu'ils ne sont pas renseignés ;
@@ -19,6 +21,11 @@
   être annulée depuis le message de confirmation.
 - La fiche d’un livre affiche un libellé pour chaque information renseignée ;
   le message de suppression disparaît automatiquement après six secondes.
+
+### Corrigé
+
+- La date d’achat conserve le jour choisi même si elle est reçue avec une heure
+  tardive.
 
 ## 0.1.0
 

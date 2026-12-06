@@ -1,4 +1,28 @@
 class Strings {
+  static const months = [
+    'janvier',
+    'février',
+    'mars',
+    'avril',
+    'mai',
+    'juin',
+    'juillet',
+    'août',
+    'septembre',
+    'octobre',
+    'novembre',
+    'décembre',
+  ];
+
+  static String formatDate(DateTime date) =>
+      '${date.day} ${months[date.month - 1]} ${date.year}';
+
+  static String formatRating(int halfStars) =>
+      halfStars.isEven ? '${halfStars ~/ 2}' : '${halfStars ~/ 2},5';
+
+  static String ratingAccessibility(int halfStars) =>
+      '${formatRating(halfStars)} sur 5';
+
   static const appTitle = 'Bookshelf';
   static const library = 'Bibliothèque';
   static const statistics = 'Statistiques';
@@ -63,4 +87,55 @@ class Strings {
   static const isbnLabel = 'ISBN';
   static const pageCountLabel = 'Pages';
   static const purchasedOn = 'Acheté le';
+
+  static const reading = 'Lecture';
+  static const startReading = 'Commencer la lecture';
+  static const reread = 'Relire';
+  static const startReadingDialogTitle = 'Commencer une lecture';
+  static const startDate = 'Date de début';
+  static const finishDate = 'Date de fin';
+  static const readingDatePickerHelp = 'Choisir une date de lecture';
+  static const updatePage = 'Mettre à jour la page';
+  static const currentPage = 'Page actuelle';
+  static const finishReading = 'Terminer';
+  static const finishReadingDialogTitle = 'Terminer la lecture';
+  static const abandonReading = 'Abandonner';
+  static const confirmAbandonTitle = 'Abandonner la lecture ?';
+  static const confirmAbandon =
+      'Voulez-vous vraiment abandonner cette lecture ?';
+  static const confirmDeleteReadingTitle = 'Supprimer la lecture ?';
+  static const confirmDeleteReading =
+      'Cette lecture sera retirée de l’historique. Cette action est définitive.';
+  static const deleteReading = 'Supprimer la lecture';
+  static const readingHistory = 'Historique des lectures';
+  static const readingInProgress = 'En cours';
+  static const readingFinished = 'Terminée';
+  static const readingAbandoned = 'Abandonnée';
+  static const readingStartedOn = 'Début';
+  static const readingFinishedOn = 'Fin';
+  static const lastPage = 'Dernière page';
+  static const noPageRecorded = 'Aucune page enregistrée';
+  static const pageNumberRequired = 'Saisissez un numéro de page valide.';
+  static String pageNumberTooHigh(int pageCount) =>
+      'La page ne peut pas dépasser $pageCount.';
+  static String pageProgress(int currentPage, int pageCount, int percent) =>
+      'Page $currentPage sur $pageCount ($percent %)';
+  static String pageOnly(int currentPage) => 'Page $currentPage';
+  static const optionalRating = 'Note facultative';
+  static const editRating = 'Modifier la note';
+  static const removeRating = 'Retirer la note';
+  static const saveRating = 'Enregistrer la note';
+  static const noRating = 'Aucune note';
+  static String ratingLabel(int halfStars) =>
+      'Note : ${ratingAccessibility(halfStars)}';
+  static const readingOperationFailed =
+      'Impossible de mettre à jour le suivi de lecture.';
+  static const readingDateInFuture = 'La date ne peut pas être dans le futur.';
+  static const readingDateBeforeStart =
+      'La date de fin ne peut pas précéder la date de début.';
+  static const readingAlreadyInProgress =
+      'Une lecture est déjà en cours pour ce livre.';
+  static const invalidReadingPage = 'Le numéro de page est invalide.';
+  static const readingNotFound = 'Cette lecture est introuvable.';
+  static const readingLoadingFailed = 'Impossible de charger les lectures.';
 }

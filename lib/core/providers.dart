@@ -15,12 +15,17 @@ final appDatabaseProvider = Provider<AppDatabase>((ref) {
   return database;
 });
 
+final clockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
+
 final workRepositoryProvider = Provider<WorkRepository>((ref) {
   return DriftWorkRepository(ref.watch(appDatabaseProvider));
 });
 
 final readingRepositoryProvider = Provider<ReadingRepository>((ref) {
-  return DriftReadingRepository(ref.watch(appDatabaseProvider));
+  return DriftReadingRepository(
+    ref.watch(appDatabaseProvider),
+    clock: ref.watch(clockProvider),
+  );
 });
 
 final watchReadingsProvider =

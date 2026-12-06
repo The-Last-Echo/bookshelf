@@ -5,8 +5,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/providers.dart';
 import '../../core/strings.dart';
 import '../../domain/models/copy.dart';
+import '../../domain/models/reading.dart';
 import '../../domain/models/work_detail.dart';
 import '../../domain/price.dart';
+import '../reading/reading_section.dart';
 
 class BookDetailScreen extends ConsumerWidget {
   const BookDetailScreen({required this.workId, super.key});
@@ -134,7 +136,7 @@ class BookDetailScreen extends ConsumerWidget {
   }
 }
 
-class _WorkDetailBody extends StatelessWidget {
+class _WorkDetailBody extends ConsumerWidget {
   const _WorkDetailBody({
     required this.detail,
     required this.onAddCopy,
@@ -146,12 +148,22 @@ class _WorkDetailBody extends StatelessWidget {
   final VoidCallback onAddEdition;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final work = detail.work;
+    final readings = ref.watch(watchReadingsProvider(work.id)).asData?.value;
+    final displayedRating = readings == null
+        ? null
+        : displayedRatingForWork(readings.map((item) => item.reading));
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
         Text(work.title, style: Theme.of(context).textTheme.headlineSmall),
+        if (displayedRating != null)
+          Text(
+            Strings.ratingLabel(displayedRating),
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
+        ReadingSection(workId: work.id),
         if (work.authors.isNotEmpty) ...[
           const SizedBox(height: 12),
           Text(Strings.authors, style: Theme.of(context).textTheme.titleMedium),
@@ -270,9 +282,7 @@ class _OptionalValue extends StatelessWidget {
 }
 
 String _dateLabel(DateTime date) {
-  final day = date.day.toString().padLeft(2, '0');
-  final month = date.month.toString().padLeft(2, '0');
-  return '$day/$month/${date.year}';
+  return Strings.formatDate(date);
 }
 
 String _formatPrice(int cents) {

@@ -112,6 +112,9 @@ class _BookshelfAppState extends State<BookshelfApp> {
   Widget build(BuildContext context) {
     return MaterialApp.router(
       title: Strings.appTitle,
+      locale: const Locale('fr'),
+      supportedLocales: const [Locale('fr')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(
           seedColor: Colors.brown,
