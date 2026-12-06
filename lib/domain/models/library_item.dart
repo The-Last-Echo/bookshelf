@@ -1,0 +1,99 @@
+import 'author.dart';
+import 'genre.dart';
+import 'reading.dart';
+import 'work.dart';
+
+enum LibraryStatus {
+  nonLu,
+  enCours,
+  lu,
+  abandonne;
+
+  static LibraryStatus fromReadings(Iterable<Reading> readings) {
+    final activeReadings = readings.where(
+      (reading) => reading.deletedAt == null,
+    );
+    if (activeReadings.any(
+      (reading) => reading.status == ReadingStatus.inProgress,
+    )) {
+      return LibraryStatus.enCours;
+    }
+    if (activeReadings.any(
+      (reading) => reading.status == ReadingStatus.finished,
+    )) {
+      return LibraryStatus.lu;
+    }
+    if (activeReadings.any(
+      (reading) => reading.status == ReadingStatus.abandoned,
+    )) {
+      return LibraryStatus.abandonne;
+    }
+    return LibraryStatus.nonLu;
+  }
+}
+
+class LibraryItem {
+  LibraryItem({
+    required this.work,
+    required List<Author> authors,
+    required List<Genre> genres,
+    required List<String> isbns,
+    required this.status,
+    required this.displayedRatingHalfStars,
+    required this.currentPage,
+    required this.progressPercent,
+    required this.lastReadAt,
+    required this.createdAt,
+  }) : authors = List.unmodifiable(authors),
+       genres = List.unmodifiable(genres),
+       isbns = List.unmodifiable(isbns);
+
+  final Work work;
+  final List<Author> authors;
+  final List<Genre> genres;
+  final List<String> isbns;
+  final LibraryStatus status;
+  final int? displayedRatingHalfStars;
+  final int? currentPage;
+  final double? progressPercent;
+  final DateTime? lastReadAt;
+  final DateTime createdAt;
+}
+
+DateTime? latestFinishedDateForWork(Iterable<Reading> readings) {
+  Reading? latest;
+  for (final reading in readings) {
+    if (reading.deletedAt != null || reading.status != ReadingStatus.finished) {
+      continue;
+    }
+    if (latest == null || _compareReadingRecency(reading, latest) > 0) {
+      latest = reading;
+    }
+  }
+  return latest?.finishedOn?.storedDate;
+}
+
+int _compareReadingRecency(Reading left, Reading right) {
+  final leftFinish = left.finishedOn?.storedDate;
+  final rightFinish = right.finishedOn?.storedDate;
+  if (leftFinish != null && rightFinish != null) {
+    final finishOrder = leftFinish.compareTo(rightFinish);
+    if (finishOrder != 0) {
+      return finishOrder;
+    }
+  } else if (leftFinish != null || rightFinish != null) {
+    return leftFinish == null ? -1 : 1;
+  }
+  final leftStart = left.startedOn;
+  final rightStart = right.startedOn;
+  if (leftStart != null && rightStart != null) {
+    final startOrder = leftStart.compareTo(rightStart);
+    if (startOrder != 0) {
+      return startOrder;
+    }
+  } else if (leftStart != null || rightStart != null) {
+    return leftStart == null ? -1 : 1;
+  }
+  final createdOrder = left.createdAt.compareTo(right.createdAt);
+  return createdOrder != 0 ? createdOrder : left.id.compareTo(right.id);
+}

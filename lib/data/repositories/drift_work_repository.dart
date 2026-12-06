@@ -6,8 +6,13 @@ import '../../domain/models/author.dart';
 import '../../domain/models/copy.dart';
 import '../../domain/models/edition.dart';
 import '../../domain/models/genre.dart';
+import '../../domain/models/library_item.dart';
+import '../../domain/models/reading.dart';
+import '../../domain/models/reading_progress_entry.dart';
+import '../../domain/models/reading_with_progress.dart';
 import '../../domain/models/work.dart';
 import '../../domain/models/work_detail.dart';
+import '../../domain/partial_date.dart';
 import '../../domain/repositories/work_repository.dart';
 import '../database/app_database.dart';
 
@@ -167,6 +172,189 @@ class DriftWorkRepository implements WorkRepository {
           ..where((work) => work.deletedAt.isNull()))
         .watch()
         .asyncMap((rows) => Future.wait(rows.map(_mapWork)));
+  }
+
+  @override
+  Stream<List<LibraryItem>> watchLibraryItems() {
+    return _database
+        .customSelect(
+          'SELECT id FROM works WHERE deleted_at IS NULL',
+          readsFrom: {
+            _database.works,
+            _database.authors,
+            _database.workAuthors,
+            _database.genres,
+            _database.workGenres,
+            _database.editions,
+            _database.copies,
+            _database.readings,
+            _database.readingProgress,
+          },
+        )
+        .watch()
+        .asyncMap((_) => _loadLibraryItems());
+  }
+
+  Future<List<LibraryItem>> _loadLibraryItems() async {
+    final workRows = await (_database.select(
+      _database.works,
+    )..where((work) => work.deletedAt.isNull())).get();
+    final authorRows = await _database.select(_database.authors).get();
+    final genreRows = await _database.select(_database.genres).get();
+    final authorById = {for (final row in authorRows) row.id: _mapAuthor(row)};
+    final genreById = {for (final row in genreRows) row.id: _mapGenre(row)};
+    final authorLinks = await (_database.select(
+      _database.workAuthors,
+    )..where((link) => link.deletedAt.isNull())).get();
+    final genreLinks = await (_database.select(
+      _database.workGenres,
+    )..where((link) => link.deletedAt.isNull())).get();
+    final allEditionRows = await _database.select(_database.editions).get();
+    final editionRows = allEditionRows
+        .where((edition) => edition.deletedAt == null)
+        .toList();
+    final copyRows = await _database.select(_database.copies).get();
+    final readingRows = await (_database.select(
+      _database.readings,
+    )..where((reading) => reading.deletedAt.isNull())).get();
+    final progressRows = await _database.customSelect('''
+          SELECT id, reading_id, recorded_at, current_page, created_at,
+                 updated_at, deleted_at
+          FROM reading_progress
+          WHERE deleted_at IS NULL
+          ORDER BY recorded_at DESC, rowid DESC
+          ''').get();
+
+    final authorIdsByWork = _groupIdsByWork(
+      authorLinks.map((link) => (link.workId, link.authorId)),
+    );
+    final genreIdsByWork = _groupIdsByWork(
+      genreLinks.map((link) => (link.workId, link.genreId)),
+    );
+    final editionsByWork = <String, List<EditionRow>>{};
+    final editionById = {
+      for (final edition in allEditionRows) edition.id: edition,
+    };
+    for (final edition in editionRows) {
+      editionsByWork.putIfAbsent(edition.workId, () => []).add(edition);
+    }
+    final copiesById = {for (final copy in copyRows) copy.id: copy};
+    final readingsByWork = <String, List<Reading>>{};
+    for (final row in readingRows) {
+      final reading = Reading(
+        id: row.id,
+        workId: row.workId,
+        copyId: row.copyId,
+        startedOn: row.startedAt,
+        finishedOn: row.finishedAt == null || row.finishedPrecision == null
+            ? null
+            : PartialDate.fromStorage(row.finishedAt!, row.finishedPrecision!),
+        status: ReadingStatus.fromDatabaseValue(row.status),
+        ratingHalfStars: row.ratingHalfStars,
+        createdAt: row.createdAt,
+        updatedAt: row.updatedAt,
+        deletedAt: row.deletedAt,
+      );
+      readingsByWork.putIfAbsent(row.workId, () => []).add(reading);
+    }
+    final latestProgressByReading = <String, ReadingProgressEntry>{};
+    for (final row in progressRows) {
+      latestProgressByReading.putIfAbsent(
+        row.read<String>('reading_id'),
+        () => ReadingProgressEntry(
+          id: row.read<String>('id'),
+          readingId: row.read<String>('reading_id'),
+          recordedAt: row.read<DateTime>('recorded_at').toUtc(),
+          currentPage: row.read<int>('current_page'),
+          createdAt: row.read<DateTime>('created_at').toUtc(),
+          updatedAt: row.read<DateTime>('updated_at').toUtc(),
+          deletedAt: row.read<DateTime?>('deleted_at')?.toUtc(),
+        ),
+      );
+    }
+
+    return workRows.map((row) {
+      final authors = (authorIdsByWork[row.id] ?? const <String>[])
+          .map((id) => authorById[id])
+          .whereType<Author>()
+          .toList();
+      final genres = (genreIdsByWork[row.id] ?? const <String>[])
+          .map((id) => genreById[id])
+          .whereType<Genre>()
+          .toList();
+      final workEditions = editionsByWork[row.id] ?? const <EditionRow>[];
+      final workReadings = readingsByWork[row.id] ?? const <Reading>[];
+      final inProgressReading = workReadings.cast<Reading?>().firstWhere(
+        (reading) => reading?.status == ReadingStatus.inProgress,
+        orElse: () => null,
+      );
+      final latestProgress = inProgressReading == null
+          ? null
+          : latestProgressByReading[inProgressReading.id];
+      final pageCount = _libraryPageCount(
+        inProgressReading,
+        workEditions,
+        editionById,
+        copiesById,
+      );
+      final work = Work(
+        id: row.id,
+        title: row.title,
+        summary: row.summary,
+        authors: authors,
+        genres: genres,
+        createdAt: row.createdAt,
+        updatedAt: row.updatedAt,
+        deletedAt: row.deletedAt,
+      );
+      return LibraryItem(
+        work: work,
+        authors: authors,
+        genres: genres,
+        isbns: [
+          for (final edition in workEditions)
+            if (edition.isbn != null) edition.isbn!,
+        ],
+        status: LibraryStatus.fromReadings(workReadings),
+        displayedRatingHalfStars: displayedRatingForWork(workReadings),
+        currentPage: latestProgress?.currentPage,
+        progressPercent: calculateProgressPercent(
+          currentPage: latestProgress?.currentPage,
+          pageCount: pageCount,
+        ),
+        lastReadAt: latestFinishedDateForWork(workReadings),
+        createdAt: row.createdAt,
+      );
+    }).toList();
+  }
+
+  Map<String, List<String>> _groupIdsByWork(
+    Iterable<(String, String)> associations,
+  ) {
+    final result = <String, List<String>>{};
+    for (final (workId, itemId) in associations) {
+      result.putIfAbsent(workId, () => []).add(itemId);
+    }
+    return result;
+  }
+
+  int? _libraryPageCount(
+    Reading? reading,
+    List<EditionRow> editions,
+    Map<String, EditionRow> editionById,
+    Map<String, CopyRow> copiesById,
+  ) {
+    if (reading?.copyId case final copyId?) {
+      final copy = copiesById[copyId];
+      final edition = copy == null ? null : editionById[copy.editionId];
+      if (edition?.pageCount case final pageCount? when pageCount > 0) {
+        return pageCount;
+      }
+    }
+    if (editions.length == 1 && (editions.single.pageCount ?? 0) > 0) {
+      return editions.single.pageCount;
+    }
+    return null;
   }
 
   @override

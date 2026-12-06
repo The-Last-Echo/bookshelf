@@ -44,6 +44,29 @@ class Strings {
   static const searchBooks = 'Rechercher un livre';
   static const emptyLibrary = 'Votre bibliothèque est encore vide.';
   static const noSearchResults = 'Aucun livre trouvé.';
+  static const noLibraryResults = 'Aucun résultat';
+  static const filterLibrary = 'Filtrer';
+  static const sortLibrary = 'Trier';
+  static const apply = 'Appliquer';
+  static const reset = 'Réinitialiser';
+  static const resetFilters = 'Réinitialiser les filtres';
+  static const minimumRating = 'Note minimale';
+  static const allRatings = 'Toutes les notes';
+  static const allStatuses = 'Tous les statuts';
+  static const noGenresAvailable = 'Aucun genre disponible.';
+  static const libraryStatusUnread = 'Non lu';
+  static const libraryStatusInProgress = 'En cours';
+  static const libraryStatusRead = 'Lu';
+  static const libraryStatusAbandoned = 'Abandonné';
+  static const sortTitleAscending = 'Titre A-Z';
+  static const sortTitleDescending = 'Titre Z-A';
+  static const sortRecentlyAdded = 'Ajouté récemment';
+  static const sortHighestRated = 'Mieux notés';
+  static const sortRecentlyRead = 'Lu récemment';
+  static String libraryBookCount(int count) =>
+      '$count ${count == 1 ? 'livre' : 'livres'}';
+  static const filtersNotPersisted =
+      'Les filtres et le tri ne sont pas conservés après le redémarrage.';
   static const title = 'Titre';
   static const titleRequired = 'Le titre est obligatoire.';
   static const authors = 'Auteurs';

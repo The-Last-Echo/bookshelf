@@ -4,7 +4,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/providers.dart';
 import '../../core/strings.dart';
-import '../../domain/models/work.dart';
+import '../../domain/models/library_item.dart';
+import '../../domain/models/library_query.dart';
 
 class LibraryScreen extends ConsumerStatefulWidget {
   const LibraryScreen({super.key});
@@ -14,14 +15,29 @@ class LibraryScreen extends ConsumerStatefulWidget {
 }
 
 class _LibraryScreenState extends ConsumerState<LibraryScreen> {
-  String _query = '';
+  final _searchController = TextEditingController();
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final workList = _query.isEmpty
-        ? ref.watch(watchWorksProvider)
-        : ref.watch(searchWorksProvider(_query));
+    ref.listen(libraryQueryProvider, (previous, next) {
+      final nextText = next.text;
+      if (nextText != _searchController.text) {
+        _searchController.value = TextEditingValue(
+          text: nextText,
+          selection: TextSelection.collapsed(offset: nextText.length),
+        );
+      }
+    });
 
+    final query = ref.watch(libraryQueryProvider);
+    final libraryItems = ref.watch(watchLibraryItemsProvider);
+    final filteredItems = ref.watch(filteredLibraryItemsProvider);
     return Scaffold(
       appBar: AppBar(
         title: const Text(Strings.library),
@@ -31,41 +47,109 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
             child: TextField(
               key: const ValueKey('library-search'),
+              controller: _searchController,
               decoration: const InputDecoration(
                 hintText: Strings.searchBooks,
                 prefixIcon: Icon(Icons.search),
                 border: OutlineInputBorder(),
               ),
-              onChanged: (value) => setState(() => _query = value.trim()),
+              onChanged: (value) => ref
+                  .read(libraryQueryProvider.notifier)
+                  .update(query.copyWith(text: value)),
             ),
           ),
         ),
       ),
-      body: workList.when(
-        loading: () => const Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              CircularProgressIndicator(),
-              SizedBox(height: 12),
-              Text(Strings.loading),
-            ],
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: Row(
+              children: [
+                OutlinedButton.icon(
+                  key: const ValueKey('library-filter-button'),
+                  onPressed: () => _showFilters(
+                    context,
+                    libraryItems.asData?.value ?? const [],
+                    query,
+                  ),
+                  icon: const Icon(Icons.filter_list),
+                  label: const Text(Strings.filterLibrary),
+                ),
+                const SizedBox(width: 8),
+                PopupMenuButton<LibrarySort>(
+                  key: const ValueKey('library-sort-button'),
+                  tooltip: Strings.sortLibrary,
+                  initialValue: query.sort,
+                  onSelected: (sort) => ref
+                      .read(libraryQueryProvider.notifier)
+                      .update(query.copyWith(sort: sort)),
+                  itemBuilder: (context) => [
+                    for (final sort in LibrarySort.values)
+                      PopupMenuItem(value: sort, child: Text(_sortLabel(sort))),
+                  ],
+                  child: const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.sort),
+                        SizedBox(width: 8),
+                        Text(Strings.sortLibrary),
+                      ],
+                    ),
+                  ),
+                ),
+                const Spacer(),
+                Text(
+                  Strings.libraryBookCount(
+                    libraryItems.asData?.value.length ?? 0,
+                  ),
+                  key: const ValueKey('library-book-count'),
+                ),
+              ],
+            ),
           ),
-        ),
-        error: (error, stackTrace) => Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Text('${Strings.loadingFailed} $error'),
+          if (_hasActiveFilters(query))
+            _ActiveFilterChips(
+              query: query,
+              items: libraryItems.asData?.value ?? const [],
+              onChanged: (next) =>
+                  ref.read(libraryQueryProvider.notifier).update(next),
+            ),
+          Expanded(
+            child: filteredItems.when(
+              loading: () => const Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    CircularProgressIndicator(),
+                    SizedBox(height: 12),
+                    Text(Strings.loading),
+                  ],
+                ),
+              ),
+              error: (error, stackTrace) => Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Text('${Strings.loadingFailed} $error'),
+                ),
+              ),
+              data: (items) {
+                final allItems = libraryItems.asData?.value ?? const [];
+                if (allItems.isEmpty) {
+                  return _EmptyLibrary(
+                    onAddBook: () => context.push('/library/add'),
+                  );
+                }
+                if (items.isEmpty) {
+                  return _NoLibraryResults(onReset: _resetQuery);
+                }
+                return _LibraryList(items: items);
+              },
+            ),
           ),
-        ),
-        data: (works) => works.isEmpty
-            ? _EmptyLibrary(
-                message: _query.isEmpty
-                    ? Strings.emptyLibrary
-                    : Strings.noSearchResults,
-                onAddBook: () => context.push('/library/add'),
-              )
-            : _WorkList(works: works),
+        ],
       ),
       floatingActionButton: FloatingActionButton(
         tooltip: Strings.addBook,
@@ -74,12 +158,33 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
       ),
     );
   }
+
+  Future<void> _showFilters(
+    BuildContext context,
+    List<LibraryItem> items,
+    LibraryQuery query,
+  ) {
+    return showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (context) => _LibraryFilterSheet(
+        items: items,
+        initialQuery: query,
+        onApply: (next) => ref.read(libraryQueryProvider.notifier).update(next),
+        onReset: _resetQuery,
+      ),
+    );
+  }
+
+  void _resetQuery() {
+    _searchController.clear();
+    ref.read(libraryQueryProvider.notifier).reset();
+  }
 }
 
 class _EmptyLibrary extends StatelessWidget {
-  const _EmptyLibrary({required this.message, required this.onAddBook});
+  const _EmptyLibrary({required this.onAddBook});
 
-  final String message;
   final VoidCallback onAddBook;
 
   @override
@@ -90,7 +195,7 @@ class _EmptyLibrary extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(message, textAlign: TextAlign.center),
+            const Text(Strings.emptyLibrary, textAlign: TextAlign.center),
             const SizedBox(height: 16),
             FilledButton.icon(
               onPressed: onAddBook,
@@ -104,26 +209,350 @@ class _EmptyLibrary extends StatelessWidget {
   }
 }
 
-class _WorkList extends StatelessWidget {
-  const _WorkList({required this.works});
+class _NoLibraryResults extends StatelessWidget {
+  const _NoLibraryResults({required this.onReset});
 
-  final List<Work> works;
+  final VoidCallback onReset;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Text(Strings.noLibraryResults),
+          const SizedBox(height: 12),
+          OutlinedButton(
+            key: const ValueKey('library-reset-button'),
+            onPressed: onReset,
+            child: const Text(Strings.resetFilters),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LibraryList extends StatelessWidget {
+  const _LibraryList({required this.items});
+
+  final List<LibraryItem> items;
 
   @override
   Widget build(BuildContext context) {
     return ListView.separated(
-      itemCount: works.length,
+      itemCount: items.length,
       separatorBuilder: (context, index) => const Divider(height: 1),
       itemBuilder: (context, index) {
-        final work = works[index];
-        final authors = work.authors.map((author) => author.name).join(', ');
+        final item = items[index];
+        final authorNames = item.authors
+            .map((author) => author.name)
+            .join(', ');
+        final progressPercent = item.progressPercent;
         return ListTile(
           leading: const Icon(Icons.book_outlined),
-          title: Text(work.title),
-          subtitle: authors.isEmpty ? null : Text(authors),
-          onTap: () => context.push('/library/${work.id}'),
+          title: Text(item.work.title),
+          subtitle: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (authorNames.isNotEmpty) Text(authorNames),
+              Row(
+                children: [
+                  Icon(_statusIcon(item.status), size: 16),
+                  const SizedBox(width: 4),
+                  Text(_statusLabel(item.status)),
+                  if (item.displayedRatingHalfStars case final rating?)
+                    Padding(
+                      padding: const EdgeInsets.only(left: 8),
+                      child: _RatingStars(halfStars: rating),
+                    ),
+                ],
+              ),
+              if (item.status == LibraryStatus.enCours &&
+                  progressPercent != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: LinearProgressIndicator(
+                      key: ValueKey('library-progress-${item.work.id}'),
+                      value: progressPercent / 100,
+                      minHeight: 3,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          onTap: () => context.push('/library/${item.work.id}'),
         );
       },
     );
   }
 }
+
+class _RatingStars extends StatelessWidget {
+  const _RatingStars({required this.halfStars});
+
+  final int halfStars;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = Theme.of(context).colorScheme.primary;
+    return Semantics(
+      label: Strings.ratingLabel(halfStars),
+      child: ExcludeSemantics(
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (var index = 0; index < 5; index++)
+              Icon(
+                halfStars >= (index + 1) * 2
+                    ? Icons.star
+                    : halfStars == index * 2 + 1
+                    ? Icons.star_half
+                    : Icons.star_border,
+                size: 14,
+                color: color,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ActiveFilterChips extends StatelessWidget {
+  const _ActiveFilterChips({
+    required this.query,
+    required this.items,
+    required this.onChanged,
+  });
+
+  final LibraryQuery query;
+  final List<LibraryItem> items;
+  final ValueChanged<LibraryQuery> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final genres = {
+      for (final item in items)
+        for (final genre in item.genres) genre.id: genre.name,
+    };
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: Row(
+        children: [
+          for (final status in query.statuses)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: InputChip(
+                key: ValueKey('active-status-${status.name}'),
+                label: Text(_statusLabel(status)),
+                onDeleted: () => onChanged(
+                  query.copyWith(statuses: {...query.statuses}..remove(status)),
+                ),
+              ),
+            ),
+          for (final genreId in query.genreIds)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: InputChip(
+                key: ValueKey('active-genre-$genreId'),
+                label: Text(genres[genreId] ?? genreId),
+                onDeleted: () => onChanged(
+                  query.copyWith(
+                    genreIds: {...query.genreIds}..remove(genreId),
+                  ),
+                ),
+              ),
+            ),
+          if (query.minimumRatingHalfStars case final minimum?)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: InputChip(
+                key: const ValueKey('active-minimum-rating'),
+                label: Text(
+                  '${Strings.minimumRating} : ${Strings.formatRating(minimum)}',
+                ),
+                onDeleted: () =>
+                    onChanged(query.copyWith(clearMinimumRating: true)),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LibraryFilterSheet extends StatefulWidget {
+  const _LibraryFilterSheet({
+    required this.items,
+    required this.initialQuery,
+    required this.onApply,
+    required this.onReset,
+  });
+
+  final List<LibraryItem> items;
+  final LibraryQuery initialQuery;
+  final ValueChanged<LibraryQuery> onApply;
+  final VoidCallback onReset;
+
+  @override
+  State<_LibraryFilterSheet> createState() => _LibraryFilterSheetState();
+}
+
+class _LibraryFilterSheetState extends State<_LibraryFilterSheet> {
+  late final Set<LibraryStatus> _statuses = {...widget.initialQuery.statuses};
+  late final Set<String> _genreIds = {...widget.initialQuery.genreIds};
+  late int? _minimumRating = widget.initialQuery.minimumRatingHalfStars;
+
+  @override
+  Widget build(BuildContext context) {
+    final genres = {
+      for (final item in widget.items)
+        for (final genre in item.genres) genre.id: genre.name,
+    };
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          16,
+          20,
+          16 + MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              Strings.filterLibrary,
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 16),
+            Text(Strings.allStatuses),
+            Wrap(
+              spacing: 8,
+              children: [
+                for (final status in LibraryStatus.values)
+                  FilterChip(
+                    key: ValueKey('filter-status-${status.name}'),
+                    label: Text(_statusLabel(status)),
+                    selected: _statuses.contains(status),
+                    onSelected: (selected) => setState(() {
+                      if (selected) {
+                        _statuses.add(status);
+                      } else {
+                        _statuses.remove(status);
+                      }
+                    }),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(Strings.genres),
+            if (genres.isEmpty)
+              const Text(Strings.noGenresAvailable)
+            else
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final entry in genres.entries)
+                    FilterChip(
+                      key: ValueKey('filter-genre-${entry.key}'),
+                      label: Text(entry.value),
+                      selected: _genreIds.contains(entry.key),
+                      onSelected: (selected) => setState(() {
+                        if (selected) {
+                          _genreIds.add(entry.key);
+                        } else {
+                          _genreIds.remove(entry.key);
+                        }
+                      }),
+                    ),
+                ],
+              ),
+            const SizedBox(height: 8),
+            Text(Strings.minimumRating),
+            Wrap(
+              spacing: 8,
+              children: [
+                ChoiceChip(
+                  key: const ValueKey('filter-rating-none'),
+                  label: const Text(Strings.allRatings),
+                  selected: _minimumRating == null,
+                  onSelected: (_) => setState(() => _minimumRating = null),
+                ),
+                for (var rating = 1; rating <= 10; rating++)
+                  ChoiceChip(
+                    key: ValueKey('filter-rating-$rating'),
+                    label: Text(Strings.formatRating(rating)),
+                    selected: _minimumRating == rating,
+                    onSelected: (_) => setState(() => _minimumRating = rating),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 20),
+            Row(
+              children: [
+                TextButton(
+                  key: const ValueKey('library-filter-reset'),
+                  onPressed: () {
+                    Navigator.of(context).pop();
+                    widget.onReset();
+                  },
+                  child: const Text(Strings.reset),
+                ),
+                const Spacer(),
+                FilledButton(
+                  key: const ValueKey('library-filter-apply'),
+                  onPressed: () {
+                    widget.onApply(
+                      LibraryQuery(
+                        text: widget.initialQuery.text,
+                        statuses: _statuses,
+                        genreIds: _genreIds,
+                        minimumRatingHalfStars: _minimumRating,
+                        sort: widget.initialQuery.sort,
+                      ),
+                    );
+                    Navigator.of(context).pop();
+                  },
+                  child: const Text(Strings.apply),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+String _statusLabel(LibraryStatus status) => switch (status) {
+  LibraryStatus.nonLu => Strings.libraryStatusUnread,
+  LibraryStatus.enCours => Strings.libraryStatusInProgress,
+  LibraryStatus.lu => Strings.libraryStatusRead,
+  LibraryStatus.abandonne => Strings.libraryStatusAbandoned,
+};
+
+IconData _statusIcon(LibraryStatus status) => switch (status) {
+  LibraryStatus.nonLu => Icons.mark_email_unread_outlined,
+  LibraryStatus.enCours => Icons.schedule,
+  LibraryStatus.lu => Icons.check_circle_outline,
+  LibraryStatus.abandonne => Icons.block,
+};
+
+String _sortLabel(LibrarySort sort) => switch (sort) {
+  LibrarySort.titleAscending => Strings.sortTitleAscending,
+  LibrarySort.titleDescending => Strings.sortTitleDescending,
+  LibrarySort.recentlyAdded => Strings.sortRecentlyAdded,
+  LibrarySort.highestRated => Strings.sortHighestRated,
+  LibrarySort.recentlyRead => Strings.sortRecentlyRead,
+};
+
+bool _hasActiveFilters(LibraryQuery query) =>
+    query.statuses.isNotEmpty ||
+    query.genreIds.isNotEmpty ||
+    query.minimumRatingHalfStars != null;

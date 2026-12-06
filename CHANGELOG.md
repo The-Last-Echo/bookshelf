@@ -4,6 +4,8 @@
 
 ### Ajouté
 
+- La liste de la bibliothèque affiche le statut de lecture et la note, et propose
+  des filtres, plusieurs tris et une recherche insensible aux accents.
 - Il est possible de marquer un livre comme lu avec une date de fin au jour,
   au mois, à l'année ou inconnue.
 - Le suivi de lecture est accessible depuis la fiche d’un livre, avec progression,

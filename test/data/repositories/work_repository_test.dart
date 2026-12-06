@@ -4,8 +4,10 @@ import 'package:bookshelf/data/database/app_database.dart';
 import 'package:bookshelf/data/repositories/drift_work_repository.dart';
 import 'package:bookshelf/domain/models/copy.dart';
 import 'package:bookshelf/domain/models/edition.dart';
+import 'package:bookshelf/domain/models/library_item.dart';
 import 'package:bookshelf/domain/models/work.dart';
 import 'package:bookshelf/domain/models/work_detail.dart';
+import 'package:bookshelf/data/repositories/drift_reading_repository.dart';
 import 'package:drift/drift.dart' hide isNull;
 import 'package:flutter_test/flutter_test.dart';
 
@@ -145,6 +147,98 @@ void main() {
     expect(iterator.current, isEmpty);
     await iterator.cancel();
   });
+
+  test(
+    'watchLibraryItems reflects reading status, progress, and rating changes',
+    () async {
+      final work = await repository.createWork(
+        title: 'Observed reading',
+        authors: [],
+        genres: [],
+        summary: '',
+        edition: const EditionDraft(pageCount: 200),
+      );
+      final readingRepository = DriftReadingRepository(
+        database,
+        clock: () => DateTime.utc(2026, 6, 20, 12),
+      );
+      final iterator = StreamIterator<List<LibraryItem>>(
+        repository.watchLibraryItems(),
+      );
+      expect(await iterator.moveNext(), isTrue);
+      expect(iterator.current.single.status, LibraryStatus.nonLu);
+
+      final reading = await readingRepository.startReading(
+        work.id,
+        DateTime(2026, 6, 1),
+      );
+      expect(await iterator.moveNext(), isTrue);
+      expect(iterator.current.single.status, LibraryStatus.enCours);
+
+      await readingRepository.recordProgress(reading.id, 50);
+      expect(await iterator.moveNext(), isTrue);
+      expect(iterator.current.single.currentPage, 50);
+      expect(iterator.current.single.progressPercent, 25);
+
+      await readingRepository.finishReading(
+        reading.id,
+        DateTime(2026, 6, 10),
+        ratingHalfStars: 5,
+      );
+      expect(await iterator.moveNext(), isTrue);
+      expect(iterator.current.single.status, LibraryStatus.lu);
+      expect(iterator.current.single.displayedRatingHalfStars, 5);
+      expect(iterator.current.single.lastReadAt, DateTime.utc(2026, 6, 10));
+
+      await readingRepository.setRating(reading.id, 9);
+      expect(await iterator.moveNext(), isTrue);
+      expect(iterator.current.single.displayedRatingHalfStars, 9);
+
+      final marked = await repository.createWork(
+        title: 'Already read',
+        authors: [],
+        genres: [],
+        summary: '',
+      );
+      await readingRepository.markAsRead(marked.id, ratingHalfStars: 7);
+      expect(await iterator.moveNext(), isTrue);
+      final markedItem = iterator.current.singleWhere(
+        (item) => item.work.id == marked.id,
+      );
+      expect(markedItem.status, LibraryStatus.lu);
+      expect(markedItem.displayedRatingHalfStars, 7);
+      await iterator.cancel();
+    },
+  );
+
+  test(
+    'watchLibraryItems excludes deleted works and maps all authors and genres',
+    () async {
+      final work = await repository.createWork(
+        title: 'Several relationships',
+        authors: ['Auteur A', 'Auteur B'],
+        genres: ['Roman', 'Histoire'],
+        summary: '',
+      );
+      final iterator = StreamIterator<List<LibraryItem>>(
+        repository.watchLibraryItems(),
+      );
+      expect(await iterator.moveNext(), isTrue);
+      expect(iterator.current.single.authors.map((author) => author.name), [
+        'Auteur A',
+        'Auteur B',
+      ]);
+      expect(iterator.current.single.genres.map((genre) => genre.name), [
+        'Roman',
+        'Histoire',
+      ]);
+
+      await repository.softDeleteWork(work.id);
+      expect(await iterator.moveNext(), isTrue);
+      expect(iterator.current, isEmpty);
+      await iterator.cancel();
+    },
+  );
 
   test('addCopy adds a non-deleted copy to an existing edition', () async {
     final work = await repository.createWork(

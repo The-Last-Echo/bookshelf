@@ -2,6 +2,7 @@ import '../models/copy.dart';
 import '../models/edition.dart';
 import '../models/work.dart';
 import '../models/work_detail.dart';
+import '../models/library_item.dart';
 
 abstract interface class WorkRepository {
   Future<Work> createWork({
@@ -16,6 +17,8 @@ abstract interface class WorkRepository {
   Future<Work?> getWork(String id);
 
   Stream<List<Work>> watchWorks();
+
+  Stream<List<LibraryItem>> watchLibraryItems();
 
   Stream<WorkDetail?> watchWork(String id);
 

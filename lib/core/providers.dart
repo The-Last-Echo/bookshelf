@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/database/app_database.dart';
 import '../data/repositories/drift_reading_repository.dart';
 import '../data/repositories/drift_work_repository.dart';
+import '../domain/models/library_item.dart';
+import '../domain/models/library_query.dart';
 import '../domain/models/reading_with_progress.dart';
 import '../domain/models/work.dart';
 import '../domain/models/work_detail.dart';
@@ -35,6 +37,36 @@ final watchReadingsProvider =
 
 final watchWorksProvider = StreamProvider<List<Work>>((ref) {
   return ref.watch(workRepositoryProvider).watchWorks();
+});
+
+final watchLibraryItemsProvider = StreamProvider<List<LibraryItem>>((ref) {
+  return ref.watch(workRepositoryProvider).watchLibraryItems();
+});
+
+class LibraryQueryController extends Notifier<LibraryQuery> {
+  @override
+  LibraryQuery build() => LibraryQuery();
+
+  void update(LibraryQuery query) => state = query;
+
+  void reset() => state = LibraryQuery();
+
+  void resetFilters() =>
+      state = LibraryQuery(text: state.text, sort: state.sort);
+}
+
+final libraryQueryProvider =
+    NotifierProvider<LibraryQueryController, LibraryQuery>(
+      LibraryQueryController.new,
+    );
+
+final filteredLibraryItemsProvider = Provider<AsyncValue<List<LibraryItem>>>((
+  ref,
+) {
+  final query = ref.watch(libraryQueryProvider);
+  return ref
+      .watch(watchLibraryItemsProvider)
+      .whenData((items) => filterAndSortLibraryItems(items, query));
 });
 
 final searchWorksProvider = FutureProvider.family<List<Work>, String>((
