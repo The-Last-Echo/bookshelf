@@ -1,6 +1,7 @@
 import '../models/copy.dart';
 import '../models/edition.dart';
 import '../models/work.dart';
+import '../models/work_detail.dart';
 
 abstract interface class WorkRepository {
   Future<Work> createWork({
@@ -16,11 +17,27 @@ abstract interface class WorkRepository {
 
   Stream<List<Work>> watchWorks();
 
+  Stream<WorkDetail?> watchWork(String id);
+
   Future<List<Work>> searchWorks(String text);
 
   Future<Edition?> findEditionByIsbn(String isbn);
 
-  Future<Work> updateWork(Work work);
+  Future<Copy> addCopy(String editionId, CopyDraft copy);
+
+  Future<Edition> addEdition(
+    String workId,
+    EditionDraft edition, {
+    CopyDraft? copy,
+  });
+
+  Future<Work> updateWork(
+    Work work, {
+    List<String>? authors,
+    List<String>? genres,
+  });
 
   Future<void> softDeleteWork(String id);
+
+  Future<void> restoreWork(String id);
 }

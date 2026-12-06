@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import 'core/strings.dart';
 import 'features/add_book/add_book_screen.dart';
+import 'features/book_detail/book_detail_screen.dart';
 import 'features/library/library_screen.dart';
 
 void main() {
@@ -53,6 +54,26 @@ class _BookshelfAppState extends State<BookshelfApp> {
                   GoRoute(
                     path: 'add',
                     builder: (context, state) => const AddBookScreen(),
+                  ),
+                  GoRoute(
+                    path: ':workId',
+                    builder: (context, state) => BookDetailScreen(
+                      workId: state.pathParameters['workId']!,
+                    ),
+                    routes: [
+                      GoRoute(
+                        path: 'edit',
+                        builder: (context, state) => AddBookScreen(
+                          editWorkId: state.pathParameters['workId']!,
+                        ),
+                      ),
+                      GoRoute(
+                        path: 'add-edition',
+                        builder: (context, state) => AddBookScreen(
+                          editionWorkId: state.pathParameters['workId']!,
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),

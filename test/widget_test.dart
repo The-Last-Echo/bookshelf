@@ -2,6 +2,7 @@ import 'package:bookshelf/core/providers.dart';
 import 'package:bookshelf/core/strings.dart';
 import 'package:bookshelf/data/database/app_database.dart';
 import 'package:bookshelf/data/repositories/drift_work_repository.dart';
+import 'package:bookshelf/domain/models/copy.dart';
 import 'package:bookshelf/domain/models/edition.dart';
 import 'package:bookshelf/main.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -168,11 +169,166 @@ void main() {
 
     expect(find.text(Strings.duplicateIsbnTitle), findsOneWidget);
     expect(find.text(Strings.addAnyway), findsOneWidget);
+    expect(find.text(Strings.addCopyToThisBook), findsOneWidget);
+    expect(find.text(Strings.cancel), findsOneWidget);
     expect(await database.select(database.works).get(), hasLength(1));
     await tester.tap(find.text(Strings.addAnyway));
     await tester.pumpAndSettle();
     expect(await database.select(database.works).get(), hasLength(2));
   });
+
+  bookshelfWidgetTest('library item opens its book detail', (
+    WidgetTester tester,
+  ) async {
+    final work = await DriftWorkRepository(database).createWork(
+      title: 'Fiche à ouvrir',
+      authors: ['Un auteur'],
+      genres: ['Roman'],
+      summary: 'Résumé',
+    );
+    await pumpApp(tester);
+
+    await tester.tap(find.text(work.title));
+    await tester.pumpAndSettle();
+
+    expect(find.text(Strings.bookDetail), findsOneWidget);
+    expect(find.text('• Un auteur'), findsOneWidget);
+    expect(find.text('• Roman'), findsOneWidget);
+    expect(find.text('Résumé'), findsOneWidget);
+  });
+
+  bookshelfWidgetTest('title-only detail does not show zero values', (
+    WidgetTester tester,
+  ) async {
+    final work = await DriftWorkRepository(database)
+        .createWork(title: 'Titre seul', authors: [], genres: [], summary: '');
+    await pumpApp(tester);
+    await tester.tap(find.text(work.title));
+    await tester.pumpAndSettle();
+
+    expect(find.text('0'), findsNothing);
+    expect(find.text('${Strings.pageCountLabel} :'), findsNothing);
+    expect(find.text('${Strings.price} :'), findsNothing);
+  });
+
+  bookshelfWidgetTest('editing a title updates the library item', (
+    WidgetTester tester,
+  ) async {
+    final work = await DriftWorkRepository(
+      database,
+    ).createWork(title: 'Ancien titre', authors: [], genres: [], summary: '');
+    await pumpApp(tester);
+    await tester.tap(find.text(work.title));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip(Strings.edit));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('book-title')),
+      'Titre modifié',
+    );
+    await tester.tap(find.byKey(const ValueKey('book-save')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Titre modifié'), findsOneWidget);
+    expect(find.text('Ancien titre'), findsNothing);
+  });
+
+  bookshelfWidgetTest(
+    'deleting a book requires confirmation and can be undone',
+    (WidgetTester tester) async {
+      final work = await DriftWorkRepository(database).createWork(
+        title: 'Livre à supprimer',
+        authors: [],
+        genres: [],
+        summary: '',
+      );
+      await pumpApp(tester);
+      await tester.tap(find.text(work.title));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip(Strings.deleteBook));
+      await tester.pumpAndSettle();
+
+      expect(find.text(Strings.confirmDeleteBook), findsOneWidget);
+      await tester.tap(find.text(Strings.deleteBook).last);
+      await tester.pumpAndSettle();
+
+      expect(find.text(Strings.bookDeleted), findsOneWidget);
+      expect(find.text(work.title), findsNothing);
+      await tester.tap(find.text(Strings.cancel));
+      await tester.pumpAndSettle();
+
+      expect(find.text(work.title), findsOneWidget);
+      expect(
+        (await database.select(database.works).getSingle()).deletedAt,
+        isNull,
+      );
+    },
+  );
+
+  bookshelfWidgetTest('a second copy can be added from the detail', (
+    WidgetTester tester,
+  ) async {
+    final repository = DriftWorkRepository(database);
+    final work = await repository.createWork(
+      title: 'Deux exemplaires',
+      authors: [],
+      genres: [],
+      summary: '',
+      edition: const EditionDraft(isbn: '9780306406157', publisher: 'Éditeur'),
+      copy: const CopyDraft(ownership: 'owned'),
+    );
+    await pumpApp(tester);
+    await tester.tap(find.text(work.title));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(Strings.addCopy));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('copy-price')), '12,50');
+    await tester.enterText(
+      find.byKey(const ValueKey('copy-place')),
+      'Librairie',
+    );
+    await tester.tap(find.text(Strings.saveBook));
+    await tester.pumpAndSettle();
+
+    expect(await database.select(database.copies).get(), hasLength(2));
+    expect(find.text('${Strings.price} : 12,50 €'), findsOneWidget);
+    expect(find.text('${Strings.purchasePlace} : Librairie'), findsOneWidget);
+  });
+
+  bookshelfWidgetTest(
+    'duplicate ISBN offers adding a copy to the existing book',
+    (WidgetTester tester) async {
+      final repository = DriftWorkRepository(database);
+      await repository.createWork(
+        title: 'Livre avec ISBN',
+        authors: [],
+        genres: [],
+        summary: '',
+        edition: const EditionDraft(isbn: '9780306406157'),
+        copy: const CopyDraft(ownership: 'owned'),
+      );
+      await pumpApp(tester);
+      await tester.tap(find.byTooltip(Strings.addBook));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('book-title')),
+        'Livre dupliqué',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('book-isbn')),
+        '9780306406157',
+      );
+      await tapSave(tester);
+
+      expect(find.text(Strings.addCopyToThisBook), findsOneWidget);
+      await tester.tap(find.text(Strings.addCopyToThisBook));
+      await tester.pumpAndSettle();
+
+      expect(await database.select(database.works).get(), hasLength(1));
+      expect(await database.select(database.copies).get(), hasLength(2));
+      expect(find.text(Strings.bookDetail), findsOneWidget);
+    },
+  );
 
   bookshelfWidgetTest('search filters the library', (
     WidgetTester tester,

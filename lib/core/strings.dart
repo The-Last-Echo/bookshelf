@@ -41,4 +41,25 @@ class Strings {
   static const confirm = 'Confirmer';
   static const remove = 'Supprimer';
   static const addBookTitle = 'Nouveau livre';
+  static const bookDetail = 'Fiche du livre';
+  static const editBook = 'Modifier le livre';
+  static const saveChanges = 'Enregistrer les modifications';
+  static const addEditionTitle = 'Ajouter une édition';
+  static const addCopy = 'Ajouter un exemplaire';
+  static const addEdition = 'Ajouter une autre édition';
+  static const addCopyWithEdition = 'Ajouter aussi un exemplaire';
+  static const addCopyToThisBook = 'Ajouter un exemplaire à ce livre';
+  static const edition = 'Édition';
+  static const copies = 'Exemplaires';
+  static const deleteBook = 'Supprimer le livre';
+  static const confirmDeleteBook = 'Voulez-vous vraiment supprimer ce livre ?';
+  static const bookDeleted = 'Livre supprimé';
+  static const edit = 'Modifier';
+  static const noBookFound = 'Ce livre est introuvable.';
+  static const detailLoadingFailed = 'Impossible de charger la fiche.';
+  static const addFailed = 'Impossible d’ajouter l’élément.';
+  static const deleteFailed = 'Impossible de supprimer le livre.';
+  static const restoreFailed = 'Impossible de restaurer le livre.';
+  static const isbnLabel = 'ISBN';
+  static const pageCountLabel = 'Pages';
 }

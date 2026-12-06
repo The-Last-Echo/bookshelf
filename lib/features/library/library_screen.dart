@@ -121,6 +121,7 @@ class _WorkList extends StatelessWidget {
           leading: const Icon(Icons.book_outlined),
           title: Text(work.title),
           subtitle: authors.isEmpty ? null : Text(authors),
+          onTap: () => context.push('/library/${work.id}'),
         );
       },
     );

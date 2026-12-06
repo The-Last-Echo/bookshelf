@@ -5,6 +5,8 @@ import 'package:bookshelf/data/repositories/drift_work_repository.dart';
 import 'package:bookshelf/domain/models/copy.dart';
 import 'package:bookshelf/domain/models/edition.dart';
 import 'package:bookshelf/domain/models/work.dart';
+import 'package:bookshelf/domain/models/work_detail.dart';
+import 'package:drift/drift.dart' hide isNull;
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -125,6 +127,142 @@ void main() {
     expect(iterator.current, isEmpty);
     await iterator.cancel();
   });
+
+  test('addCopy adds a non-deleted copy to an existing edition', () async {
+    final work = await repository.createWork(
+      title: 'Copies',
+      authors: [],
+      genres: [],
+      summary: '',
+      edition: const EditionDraft(isbn: '9780306406157'),
+      copy: const CopyDraft(ownership: 'owned'),
+    );
+    final edition = await database.select(database.editions).getSingle();
+
+    final added = await repository.addCopy(
+      edition.id,
+      const CopyDraft(
+        ownership: 'owned',
+        purchasePriceCents: 1250,
+        purchasePlace: 'Librairie',
+      ),
+    );
+
+    expect(added.editionId, edition.id);
+    expect(added.purchasePriceCents, 1250);
+    expect(
+      (await database.select(database.copies).get()).where(
+        (copy) => copy.editionId == edition.id,
+      ),
+      hasLength(2),
+    );
+    expect((await repository.getWork(work.id))?.id, work.id);
+  });
+
+  test('watchWork refreshes its detail when a copy is added', () async {
+    final work = await repository.createWork(
+      title: 'Observed work',
+      authors: [],
+      genres: [],
+      summary: '',
+      edition: const EditionDraft(isbn: '9780306406157'),
+      copy: const CopyDraft(ownership: 'owned'),
+    );
+    final iterator = StreamIterator<WorkDetail?>(repository.watchWork(work.id));
+    expect(await iterator.moveNext(), isTrue);
+    expect(iterator.current!.editions.single.copies, hasLength(1));
+    final editionId = iterator.current!.editions.single.edition.id;
+
+    await repository.addCopy(editionId, const CopyDraft(ownership: 'owned'));
+
+    expect(await iterator.moveNext(), isTrue);
+    expect(iterator.current!.editions.single.copies, hasLength(2));
+    await iterator.cancel();
+  });
+
+  test(
+    'addEdition rolls back the edition when adding its copy fails',
+    () async {
+      final work = await repository.createWork(
+        title: 'Atomic edition',
+        authors: [],
+        genres: [],
+        summary: '',
+      );
+      var generatedIds = 0;
+      final failingRepository = DriftWorkRepository(
+        database,
+        idGenerator: () {
+          generatedIds++;
+          if (generatedIds == 2) {
+            throw StateError('Copy ID generation failed.');
+          }
+          return 'edition-id-$generatedIds';
+        },
+      );
+
+      await expectLater(
+        failingRepository.addEdition(
+          work.id,
+          const EditionDraft(isbn: '9780306406157'),
+          copy: const CopyDraft(ownership: 'owned'),
+        ),
+        throwsA(isA<StateError>()),
+      );
+
+      expect(await database.select(database.editions).get(), isEmpty);
+      expect(await database.select(database.copies).get(), isEmpty);
+    },
+  );
+
+  test('restoreWork makes a soft-deleted work visible again', () async {
+    final work = await repository.createWork(
+      title: 'Restorable',
+      authors: [],
+      genres: [],
+      summary: '',
+    );
+    await repository.softDeleteWork(work.id);
+    expect(await repository.getWork(work.id), isNull);
+
+    await repository.restoreWork(work.id);
+
+    expect((await repository.getWork(work.id))?.title, 'Restorable');
+  });
+
+  test(
+    'updateWork reuses authors and deduplicates their associations',
+    () async {
+      final firstWork = await repository.createWork(
+        title: 'First',
+        authors: [],
+        genres: [],
+        summary: '',
+      );
+      final secondWork = await repository.createWork(
+        title: 'Second',
+        authors: ['Shared Author'],
+        genres: [],
+        summary: '',
+      );
+
+      final updated = await repository.updateWork(
+        firstWork.copyWith(title: 'First'),
+        authors: [' Shared Author ', 'shared author'],
+      );
+
+      expect(updated.authors, hasLength(1));
+      expect(updated.authors.single.id, secondWork.authors.single.id);
+      expect(
+        (await (database.select(database.workAuthors)..where(
+              (link) =>
+                  link.workId.equals(firstWork.id) & link.deletedAt.isNull(),
+            ))
+            .get()),
+        hasLength(1),
+      );
+    },
+  );
 
   test('searches by title and author', () async {
     final titleMatch = await repository.createWork(

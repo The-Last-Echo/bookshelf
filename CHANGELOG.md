@@ -1,5 +1,23 @@
 # Journal des modifications
 
+## [Non publié]
+
+### Ajouté
+
+- La bibliothèque permet de rechercher des livres et d'en ajouter manuellement
+  avec validation de l'ISBN ; les données sont conservées dans une base locale.
+- Les champs facultatifs restent absents lorsqu'ils ne sont pas renseignés ;
+  la mise à niveau v2 conserve les informations déjà enregistrées.
+- La fiche d'un livre présente ses auteurs, ses genres, son résumé, ses éditions
+  et ses exemplaires. Il est possible d'ajouter des exemplaires et des éditions.
+- Un ISBN déjà présent permet d'ajouter un exemplaire au livre existant ou de
+  créer quand même une nouvelle œuvre.
+
+### Modifié
+
+- Les livres peuvent être modifiés depuis leur fiche et leur suppression peut
+  être annulée depuis le message de confirmation.
+
 ## 0.1.0
 
 - Initialisation du projet Android et de sa navigation principale.

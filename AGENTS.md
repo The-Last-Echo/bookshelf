@@ -11,6 +11,11 @@
   sans accord explicite du propriétaire du projet ; signaler le problème à la
   place.
 - Ne jamais commiter ni pousser sans demande explicite.
+- Tenir CHANGELOG.md à jour. À chaque tâche qui change le comportement visible
+  de l'application ou le schéma de la base, ajouter une ligne sous « [Non publié] »
+  (format Keep a Changelog : Ajouté, Modifié, Corrigé), en français, du point de
+  vue de l'utilisateur. Ne jamais créer de numéro de version : seul le propriétaire
+  du projet le fait.
 - Ne jamais ajouter de ligne `Co-authored-by` ni de mention d'outil dans les
   messages de commit.
 - `lib/domain` n'importe ni Flutter ni Drift.

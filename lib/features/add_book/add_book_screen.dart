@@ -6,12 +6,17 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/providers.dart';
 import '../../core/strings.dart';
 import '../../domain/isbn.dart';
+import '../../domain/models/work.dart';
 import '../../domain/models/copy.dart';
 import '../../domain/models/edition.dart';
 import '../../domain/price.dart';
 
 class AddBookScreen extends ConsumerStatefulWidget {
-  const AddBookScreen({super.key});
+  const AddBookScreen({super.key, this.editWorkId, this.editionWorkId})
+    : assert(editWorkId == null || editionWorkId == null);
+
+  final String? editWorkId;
+  final String? editionWorkId;
 
   @override
   ConsumerState<AddBookScreen> createState() => _AddBookScreenState();
@@ -32,7 +37,52 @@ class _AddBookScreenState extends ConsumerState<AddBookScreen> {
   final List<String> _authors = [];
   final List<String> _genres = [];
   DateTime? _purchaseDate;
+  Work? _workToEdit;
+  bool _isLoading = false;
+  bool _includeCopy = false;
   bool _isSaving = false;
+
+  bool get _isEditing => widget.editWorkId != null;
+
+  bool get _isAddingEdition => widget.editionWorkId != null;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_isEditing) {
+      _isLoading = true;
+      Future<void>.microtask(_loadWork);
+    }
+  }
+
+  Future<void> _loadWork() async {
+    try {
+      final work = await ref
+          .read(workRepositoryProvider)
+          .getWork(widget.editWorkId!);
+      if (!mounted) {
+        return;
+      }
+      if (work == null) {
+        context.go('/library');
+        return;
+      }
+      _workToEdit = work;
+      _titleController.text = work.title;
+      _summaryController.text = work.summary ?? '';
+      _authors.addAll(work.authors.map((author) => author.name));
+      _genres.addAll(work.genres.map((genre) => genre.name));
+      setState(() => _isLoading = false);
+    } on Object catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() => _isLoading = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('${Strings.loadingFailed} $error')),
+      );
+    }
+  }
 
   @override
   void dispose() {
@@ -116,7 +166,7 @@ class _AddBookScreenState extends ConsumerState<AddBookScreen> {
   }
 
   Future<void> _submit() async {
-    if (_isSaving || !_formKey.currentState!.validate()) {
+    if (_isSaving || _isLoading || !_formKey.currentState!.validate()) {
       return;
     }
 
@@ -124,61 +174,83 @@ class _AddBookScreenState extends ConsumerState<AddBookScreen> {
     try {
       final rawIsbn = _isbnController.text.trim();
       final isbn = rawIsbn.isEmpty ? null : normalizeIsbn(rawIsbn);
+      final repository = ref.read(workRepositoryProvider);
       if (isbn != null) {
-        final existing = await ref
-            .read(workRepositoryProvider)
-            .findEditionByIsbn(isbn);
+        final existing = await repository.findEditionByIsbn(isbn);
         if (!mounted) {
           return;
         }
         if (existing != null) {
-          final confirmed = await showDialog<bool>(
+          final choice = await showDialog<_DuplicateIsbnChoice>(
             context: context,
             builder: (context) => AlertDialog(
               title: const Text(Strings.duplicateIsbnTitle),
               content: Text(Strings.duplicateIsbnConfirmation(isbn)),
               actions: [
                 TextButton(
-                  onPressed: () => Navigator.pop(context, false),
+                  onPressed: () =>
+                      Navigator.pop(context, _DuplicateIsbnChoice.cancel),
                   child: const Text(Strings.cancel),
                 ),
                 FilledButton(
-                  onPressed: () => Navigator.pop(context, true),
+                  onPressed: () =>
+                      Navigator.pop(context, _DuplicateIsbnChoice.createAnyway),
                   child: const Text(Strings.addAnyway),
+                ),
+                FilledButton(
+                  onPressed: () =>
+                      Navigator.pop(context, _DuplicateIsbnChoice.addCopy),
+                  child: const Text(Strings.addCopyToThisBook),
                 ),
               ],
             ),
           );
-          if (confirmed != true) {
+          if (choice == _DuplicateIsbnChoice.addCopy) {
+            await repository.addCopy(existing.id, _copyDraft());
+            if (mounted) {
+              context.go('/library/${existing.workId}');
+            }
+            return;
+          }
+          if (choice != _DuplicateIsbnChoice.createAnyway) {
             return;
           }
         }
       }
 
-      final priceText = _priceController.text.trim();
-      final price = priceText.isEmpty ? null : parsePriceToCents(priceText);
-      await ref
-          .read(workRepositoryProvider)
-          .createWork(
+      if (_isEditing) {
+        await repository.updateWork(
+          _workToEdit!.copyWith(
             title: _titleController.text,
-            authors: _authors,
-            genres: _genres,
             summary: _summaryController.text,
-            edition: EditionDraft(
-              isbn: isbn,
-              publisher: _publisherController.text,
-              pageCount: int.tryParse(_pageCountController.text.trim()),
-              language: _languageController.text,
-            ),
-            copy: CopyDraft(
-              ownership: 'owned',
-              purchaseDate: _purchaseDate,
-              purchasePriceCents: price,
-              purchasePlace: _purchasePlaceController.text,
-            ),
-          );
-      if (mounted) {
-        context.go('/library');
+          ),
+          authors: _authors,
+          genres: _genres,
+        );
+        if (mounted) {
+          context.go('/library');
+        }
+      } else if (_isAddingEdition) {
+        final edition = await repository.addEdition(
+          widget.editionWorkId!,
+          _editionDraft(isbn),
+          copy: _includeCopy ? _copyDraft() : null,
+        );
+        if (mounted) {
+          context.go('/library/${edition.workId}');
+        }
+      } else {
+        await repository.createWork(
+          title: _titleController.text,
+          authors: _authors,
+          genres: _genres,
+          summary: _summaryController.text,
+          edition: _editionDraft(isbn),
+          copy: _copyDraft(),
+        );
+        if (mounted) {
+          context.go('/library');
+        }
       }
     } on Object catch (error) {
       if (mounted) {
@@ -193,6 +265,25 @@ class _AddBookScreenState extends ConsumerState<AddBookScreen> {
     }
   }
 
+  EditionDraft _editionDraft(String? isbn) => EditionDraft(
+    isbn: isbn,
+    publisher: _publisherController.text,
+    pageCount: int.tryParse(_pageCountController.text.trim()),
+    language: _languageController.text,
+  );
+
+  CopyDraft _copyDraft() {
+    final priceText = _priceController.text.trim();
+    return CopyDraft(
+      ownership: 'owned',
+      purchaseDate: _purchaseDate,
+      purchasePriceCents: priceText.isEmpty
+          ? null
+          : parsePriceToCents(priceText),
+      purchasePlace: _purchasePlaceController.text,
+    );
+  }
+
   String _dateLabel(DateTime date) {
     final day = date.day.toString().padLeft(2, '0');
     final month = date.month.toString().padLeft(2, '0');
@@ -201,115 +292,143 @@ class _AddBookScreenState extends ConsumerState<AddBookScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_isLoading) {
+      return Scaffold(
+        appBar: AppBar(title: const Text(Strings.loading)),
+        body: const Center(child: CircularProgressIndicator()),
+      );
+    }
     return Scaffold(
-      appBar: AppBar(title: const Text(Strings.addBookTitle)),
+      appBar: AppBar(
+        title: Text(
+          _isEditing
+              ? Strings.editBook
+              : _isAddingEdition
+              ? Strings.addEditionTitle
+              : Strings.addBookTitle,
+        ),
+      ),
       body: Form(
         key: _formKey,
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            TextFormField(
-              key: const ValueKey('book-title'),
-              controller: _titleController,
-              decoration: const InputDecoration(labelText: Strings.title),
-              validator: (value) => value == null || value.trim().isEmpty
-                  ? Strings.titleRequired
-                  : null,
-            ),
-            const SizedBox(height: 16),
-            _NameEditor(
-              label: Strings.authors,
-              hint: Strings.addAuthor,
-              controller: _authorController,
-              names: _authors,
-              onAdd: () => _addName(_authorController, _authors),
-              onRemove: (name) => setState(() => _authors.remove(name)),
-            ),
-            const SizedBox(height: 16),
-            _NameEditor(
-              label: Strings.genres,
-              hint: Strings.addGenre,
-              controller: _genreController,
-              names: _genres,
-              onAdd: () => _addName(_genreController, _genres),
-              onRemove: (name) => setState(() => _genres.remove(name)),
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              key: const ValueKey('book-isbn'),
-              controller: _isbnController,
-              decoration: const InputDecoration(labelText: Strings.isbn),
-              validator: _validateIsbn,
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _publisherController,
-              decoration: const InputDecoration(labelText: Strings.publisher),
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _pageCountController,
-              decoration: const InputDecoration(labelText: Strings.pageCount),
-              keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              validator: _validatePageCount,
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _languageController,
-              decoration: const InputDecoration(labelText: Strings.language),
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _summaryController,
-              decoration: const InputDecoration(labelText: Strings.summary),
-              minLines: 2,
-              maxLines: 5,
-            ),
-            const SizedBox(height: 8),
-            ExpansionTile(
-              title: const Text(Strings.purchase),
-              children: [
-                ListTile(
-                  title: const Text(Strings.purchaseDate),
-                  subtitle: Text(
-                    _purchaseDate == null
-                        ? Strings.choosePurchaseDate
-                        : _dateLabel(_purchaseDate!),
-                  ),
-                  trailing: const Icon(Icons.calendar_today),
-                  onTap: _selectPurchaseDate,
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: TextFormField(
-                    key: const ValueKey('book-price'),
-                    controller: _priceController,
-                    decoration: const InputDecoration(labelText: Strings.price),
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
+            if (!_isAddingEdition) ...[
+              TextFormField(
+                key: const ValueKey('book-title'),
+                controller: _titleController,
+                decoration: const InputDecoration(labelText: Strings.title),
+                validator: (value) => value == null || value.trim().isEmpty
+                    ? Strings.titleRequired
+                    : null,
+              ),
+              const SizedBox(height: 16),
+              _NameEditor(
+                label: Strings.authors,
+                hint: Strings.addAuthor,
+                controller: _authorController,
+                names: _authors,
+                onAdd: () => _addName(_authorController, _authors),
+                onRemove: (name) => setState(() => _authors.remove(name)),
+              ),
+              const SizedBox(height: 16),
+              _NameEditor(
+                label: Strings.genres,
+                hint: Strings.addGenre,
+                controller: _genreController,
+                names: _genres,
+                onAdd: () => _addName(_genreController, _genres),
+                onRemove: (name) => setState(() => _genres.remove(name)),
+              ),
+              const SizedBox(height: 16),
+            ],
+            if (!_isEditing) ...[
+              TextFormField(
+                key: const ValueKey('book-isbn'),
+                controller: _isbnController,
+                decoration: const InputDecoration(labelText: Strings.isbn),
+                validator: _validateIsbn,
+              ),
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: _publisherController,
+                decoration: const InputDecoration(labelText: Strings.publisher),
+              ),
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: _pageCountController,
+                decoration: const InputDecoration(labelText: Strings.pageCount),
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                validator: _validatePageCount,
+              ),
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: _languageController,
+                decoration: const InputDecoration(labelText: Strings.language),
+              ),
+            ],
+            if (!_isAddingEdition) ...[
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: _summaryController,
+                decoration: const InputDecoration(labelText: Strings.summary),
+                minLines: 2,
+                maxLines: 5,
+              ),
+            ],
+            if (_isAddingEdition)
+              SwitchListTile(
+                value: _includeCopy,
+                onChanged: (value) => setState(() => _includeCopy = value),
+                title: const Text(Strings.addCopyWithEdition),
+              ),
+            if (!_isEditing && (!_isAddingEdition || _includeCopy))
+              ExpansionTile(
+                title: const Text(Strings.purchase),
+                children: [
+                  ListTile(
+                    title: const Text(Strings.purchaseDate),
+                    subtitle: Text(
+                      _purchaseDate == null
+                          ? Strings.choosePurchaseDate
+                          : _dateLabel(_purchaseDate!),
                     ),
-                    validator: _validatePrice,
+                    trailing: const Icon(Icons.calendar_today),
+                    onTap: _selectPurchaseDate,
                   ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                  child: TextFormField(
-                    controller: _purchasePlaceController,
-                    decoration: const InputDecoration(
-                      labelText: Strings.purchasePlace,
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: TextFormField(
+                      key: const ValueKey('book-price'),
+                      controller: _priceController,
+                      decoration: const InputDecoration(
+                        labelText: Strings.price,
+                      ),
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      validator: _validatePrice,
                     ),
                   ),
-                ),
-              ],
-            ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                    child: TextFormField(
+                      controller: _purchasePlaceController,
+                      decoration: const InputDecoration(
+                        labelText: Strings.purchasePlace,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             const SizedBox(height: 16),
             FilledButton(
               key: const ValueKey('book-save'),
-              onPressed: _isSaving ? null : _submit,
+              onPressed: _isSaving || _isLoading ? null : _submit,
               child: _isSaving
                   ? const Text(Strings.loading)
-                  : const Text(Strings.saveBook),
+                  : Text(_isEditing ? Strings.saveChanges : Strings.saveBook),
             ),
           ],
         ),
@@ -317,6 +436,8 @@ class _AddBookScreenState extends ConsumerState<AddBookScreen> {
     );
   }
 }
+
+enum _DuplicateIsbnChoice { addCopy, createAnyway, cancel }
 
 class _NameEditor extends StatelessWidget {
   const _NameEditor({

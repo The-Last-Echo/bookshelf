@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/database/app_database.dart';
 import '../data/repositories/drift_work_repository.dart';
 import '../domain/models/work.dart';
+import '../domain/models/work_detail.dart';
 import '../domain/repositories/work_repository.dart';
 
 final appDatabaseProvider = Provider<AppDatabase>((ref) {
@@ -24,4 +25,8 @@ final searchWorksProvider = FutureProvider.family<List<Work>, String>((
   query,
 ) {
   return ref.watch(workRepositoryProvider).searchWorks(query);
+});
+
+final watchWorkProvider = StreamProvider.family<WorkDetail?, String>((ref, id) {
+  return ref.watch(workRepositoryProvider).watchWork(id);
 });

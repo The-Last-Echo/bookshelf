@@ -7,6 +7,7 @@ import '../../domain/models/copy.dart';
 import '../../domain/models/edition.dart';
 import '../../domain/models/genre.dart';
 import '../../domain/models/work.dart';
+import '../../domain/models/work_detail.dart';
 import '../../domain/repositories/work_repository.dart';
 import '../database/app_database.dart';
 
@@ -169,6 +170,48 @@ class DriftWorkRepository implements WorkRepository {
   }
 
   @override
+  Stream<WorkDetail?> watchWork(String id) {
+    return _database
+        .customSelect(
+          '''
+          SELECT
+            id,
+            updated_at,
+            (SELECT COUNT(*) FROM work_authors
+              WHERE work_id = works.id AND deleted_at IS NULL) AS author_count,
+            (SELECT COUNT(*) FROM work_genres
+              WHERE work_id = works.id AND deleted_at IS NULL) AS genre_count,
+            (SELECT COUNT(*) FROM editions
+              WHERE work_id = works.id AND deleted_at IS NULL) AS edition_count,
+            (SELECT COUNT(*) FROM copies
+              INNER JOIN editions ON editions.id = copies.edition_id
+              WHERE editions.work_id = works.id
+                AND editions.deleted_at IS NULL
+                AND copies.deleted_at IS NULL) AS copy_count
+          FROM works
+          WHERE id = ? AND deleted_at IS NULL
+          ''',
+          variables: [Variable.withString(id)],
+          readsFrom: {
+            _database.works,
+            _database.workAuthors,
+            _database.authors,
+            _database.workGenres,
+            _database.genres,
+            _database.editions,
+            _database.copies,
+          },
+        )
+        .watch()
+        .asyncMap((rows) async {
+          if (rows.isEmpty) {
+            return null;
+          }
+          return _mapWorkDetail(rows.single.read<String>('id'));
+        });
+  }
+
+  @override
   Future<List<Work>> searchWorks(String text) async {
     final query = text.trim().toLowerCase();
     final rows = await (_database.select(
@@ -190,17 +233,88 @@ class DriftWorkRepository implements WorkRepository {
   @override
   Future<Edition?> findEditionByIsbn(String isbn) async {
     final normalizedIsbn = normalizeIsbn(isbn);
-    final rows = await (_database.select(
-      _database.editions,
-    )..where((edition) => edition.isbn.equals(normalizedIsbn))).get();
-    if (rows.isEmpty) {
-      return null;
+    final rows =
+        await (_database.select(_database.editions)..where(
+              (edition) =>
+                  edition.isbn.equals(normalizedIsbn) &
+                  edition.deletedAt.isNull(),
+            ))
+            .get();
+    for (final row in rows) {
+      final work =
+          await (_database.select(_database.works)..where(
+                (work) => work.id.equals(row.workId) & work.deletedAt.isNull(),
+              ))
+              .getSingleOrNull();
+      if (work != null) {
+        return _mapEdition(row);
+      }
     }
-    return _mapEdition(rows.first);
+    return null;
   }
 
   @override
-  Future<Work> updateWork(Work work) async {
+  Future<Copy> addCopy(String editionId, CopyDraft copy) async {
+    return _database.transaction(() async {
+      final edition =
+          await (_database.select(_database.editions)..where(
+                (row) => row.id.equals(editionId) & row.deletedAt.isNull(),
+              ))
+              .getSingleOrNull();
+      if (edition == null) {
+        throw StateError('Cannot add a copy to missing edition $editionId.');
+      }
+      final work =
+          await (_database.select(_database.works)..where(
+                (row) => row.id.equals(edition.workId) & row.deletedAt.isNull(),
+              ))
+              .getSingleOrNull();
+      if (work == null) {
+        throw StateError(
+          'Cannot add a copy to an edition of missing work ${edition.workId}.',
+        );
+      }
+      final row = await _insertCopy(editionId, copy, _now());
+      return _mapCopy(row);
+    });
+  }
+
+  @override
+  Future<Edition> addEdition(
+    String workId,
+    EditionDraft edition, {
+    CopyDraft? copy,
+  }) async {
+    final normalizedIsbn = _normalizeOptionalIsbn(edition.isbn);
+    return _database.transaction(() async {
+      final work =
+          await (_database.select(
+                _database.works,
+              )..where((row) => row.id.equals(workId) & row.deletedAt.isNull()))
+              .getSingleOrNull();
+      if (work == null) {
+        throw StateError('Cannot add an edition to missing work $workId.');
+      }
+      final now = _now();
+      final editionRow = await _insertEdition(
+        workId,
+        edition,
+        normalizedIsbn,
+        now,
+      );
+      if (copy != null) {
+        await _insertCopy(editionRow.id, copy, now);
+      }
+      return _mapEdition(editionRow);
+    });
+  }
+
+  @override
+  Future<Work> updateWork(
+    Work work, {
+    List<String>? authors,
+    List<String>? genres,
+  }) async {
     final storedTitle = _validatedTitle(work.title);
     final storedSummary = _optionalText(work.summary);
     return _database.transaction(() async {
@@ -237,7 +351,8 @@ class DriftWorkRepository implements WorkRepository {
 
       final updatedAuthors = <Author>[];
       final authorIds = <String>{};
-      for (final authorName in work.authors.map((author) => author.name)) {
+      for (final authorName
+          in authors ?? work.authors.map((author) => author.name)) {
         final author = await _findOrCreateAuthor(authorName, now);
         if (!authorIds.add(author.id)) {
           continue;
@@ -258,7 +373,8 @@ class DriftWorkRepository implements WorkRepository {
 
       final updatedGenres = <Genre>[];
       final genreIds = <String>{};
-      for (final genreName in work.genres.map((genre) => genre.name)) {
+      for (final genreName
+          in genres ?? work.genres.map((genre) => genre.name)) {
         final genre = await _findOrCreateGenre(genreName, now);
         if (!genreIds.add(genre.id)) {
           continue;
@@ -301,6 +417,66 @@ class DriftWorkRepository implements WorkRepository {
     if (updatedRows == 0) {
       throw StateError('Cannot delete missing or deleted work $id.');
     }
+  }
+
+  @override
+  Future<void> restoreWork(String id) async {
+    final updatedRows =
+        await (_database.update(
+              _database.works,
+            )..where((work) => work.id.equals(id) & work.deletedAt.isNotNull()))
+            .write(
+              WorksCompanion(
+                deletedAt: const Value(null),
+                updatedAt: Value(_now()),
+              ),
+            );
+    if (updatedRows == 0) {
+      throw StateError('Cannot restore missing or active work $id.');
+    }
+  }
+
+  Future<EditionRow> _insertEdition(
+    String workId,
+    EditionDraft edition,
+    String? normalizedIsbn,
+    DateTime now,
+  ) {
+    return _database
+        .into(_database.editions)
+        .insertReturning(
+          EditionsCompanion.insert(
+            id: Value(_idGenerator()),
+            workId: workId,
+            isbn: Value(normalizedIsbn),
+            publisher: Value(_optionalText(edition.publisher)),
+            pageCount: Value(edition.pageCount == 0 ? null : edition.pageCount),
+            language: Value(_optionalText(edition.language)),
+            coverPath: Value(_optionalText(edition.coverPath)),
+            format: Value(edition.format),
+            createdAt: Value(now),
+            updatedAt: Value(now),
+          ),
+        );
+  }
+
+  Future<CopyRow> _insertCopy(String editionId, CopyDraft copy, DateTime now) {
+    return _database
+        .into(_database.copies)
+        .insertReturning(
+          CopiesCompanion.insert(
+            id: Value(_idGenerator()),
+            editionId: editionId,
+            ownership: copy.ownership,
+            purchaseDate: Value(copy.purchaseDate),
+            purchasePriceCents: Value(copy.purchasePriceCents),
+            currency: Value(copy.currency),
+            purchasePlace: Value(_optionalText(copy.purchasePlace)),
+            condition: Value(_optionalText(copy.condition)),
+            createdAt: Value(now),
+            updatedAt: Value(now),
+          ),
+        );
   }
 
   Future<Author> _findOrCreateAuthor(String name, DateTime now) async {
@@ -394,6 +570,33 @@ class DriftWorkRepository implements WorkRepository {
     );
   }
 
+  Future<WorkDetail> _mapWorkDetail(String id) async {
+    final workRow = await (_database.select(
+      _database.works,
+    )..where((row) => row.id.equals(id))).getSingle();
+    final work = await _mapWork(workRow);
+    final editionRows = await (_database.select(
+      _database.editions,
+    )..where((row) => row.workId.equals(id) & row.deletedAt.isNull())).get();
+    final editions = <EditionDetail>[];
+    for (final editionRow in editionRows) {
+      final copyRows =
+          await (_database.select(_database.copies)..where(
+                (row) =>
+                    row.editionId.equals(editionRow.id) &
+                    row.deletedAt.isNull(),
+              ))
+              .get();
+      editions.add(
+        EditionDetail(
+          edition: _mapEdition(editionRow),
+          copies: copyRows.map(_mapCopy).toList(),
+        ),
+      );
+    }
+    return WorkDetail(work: work, editions: editions);
+  }
+
   Author _mapAuthor(AuthorRow row) => Author(
     id: row.id,
     name: row.name,
@@ -419,6 +622,20 @@ class DriftWorkRepository implements WorkRepository {
     language: row.language,
     coverPath: row.coverPath,
     format: row.format,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+    deletedAt: row.deletedAt,
+  );
+
+  Copy _mapCopy(CopyRow row) => Copy(
+    id: row.id,
+    editionId: row.editionId,
+    ownership: row.ownership,
+    purchaseDate: row.purchaseDate,
+    purchasePriceCents: row.purchasePriceCents,
+    currency: row.currency,
+    purchasePlace: row.purchasePlace,
+    condition: row.condition,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
     deletedAt: row.deletedAt,
