@@ -7,6 +7,8 @@ import 'features/add_book/add_book_screen.dart';
 import 'features/book_detail/book_detail_screen.dart';
 import 'features/library/library_screen.dart';
 import 'features/library/collections_screen.dart';
+import 'features/settings/backup_screen.dart';
+import 'features/settings/settings_screen.dart';
 
 void main() {
   runApp(const ProviderScope(child: BookshelfApp()));
@@ -105,8 +107,13 @@ class _BookshelfAppState extends State<BookshelfApp> {
             routes: [
               GoRoute(
                 path: '/settings',
-                builder: (context, state) =>
-                    const _EmptyPage(title: Strings.settings),
+                builder: (context, state) => const SettingsScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'backup',
+                    builder: (context, state) => const BackupScreen(),
+                  ),
+                ],
               ),
             ],
           ),

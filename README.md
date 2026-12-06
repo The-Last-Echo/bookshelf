@@ -17,8 +17,9 @@ Hors ligne · Sans compte · Sans publicité · Sans collecte de données · GPL
 - Ajout manuel avec validation d'ISBN.
 - Fiche d'un livre, modification et suppression annulable.
 - Gestion de plusieurs exemplaires et éditions par livre.
-- Pas encore disponibles : scan, recherche en ligne, suivi de lecture, prêts,
-  statistiques ou sauvegarde.
+- Suivi de lecture, prêts et emprunts, collections et favoris.
+- Filtres de bibliothèque et sauvegarde, vérification et restauration.
+- Pas encore disponibles : scan, recherche en ligne, statistiques et rappels.
 
 ## Lancer le projet
 

@@ -1,6 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/database/app_database.dart';
+import '../data/backup/backup_service.dart';
+import '../data/backup/file_picker_backup_gateway.dart';
+import '../data/backup/path_safety_backup_store.dart';
+import '../domain/backup/backup_file_gateway.dart';
+import '../domain/backup/safety_backup_store.dart';
 import '../data/repositories/drift_loan_repository.dart';
 import '../data/repositories/drift_collection_repository.dart';
 import '../data/repositories/drift_reading_repository.dart';
@@ -24,6 +29,25 @@ final appDatabaseProvider = Provider<AppDatabase>((ref) {
 });
 
 final clockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
+
+final backupServiceProvider = Provider<BackupService>((ref) {
+  return BackupService(
+    ref.watch(appDatabaseProvider),
+    clock: ref.watch(clockProvider),
+  );
+});
+
+final backupFileGatewayProvider = Provider<BackupFileGateway>((ref) {
+  return FilePickerBackupGateway();
+});
+
+final safetyBackupStoreProvider = Provider<SafetyBackupStore>((ref) {
+  return PathSafetyBackupStore(clock: ref.watch(clockProvider));
+});
+
+final safetyBackupsProvider = FutureProvider<List<SafetyBackupInfo>>((ref) {
+  return ref.watch(safetyBackupStoreProvider).listBackups();
+});
 
 final workRepositoryProvider = Provider<WorkRepository>((ref) {
   return DriftWorkRepository(

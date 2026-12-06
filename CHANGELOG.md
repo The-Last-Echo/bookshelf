@@ -4,6 +4,7 @@
 
 ### Ajouté
 
+- La bibliothèque peut être exportée, vérifiée et restaurée depuis une sauvegarde.
 - Les livres peuvent être marqués comme favoris et la bibliothèque peut être
   filtrée pour n’afficher que les favoris.
 - Les collections permettent de regrouper des œuvres et de filtrer la bibliothèque.

@@ -40,6 +40,66 @@ class Strings {
   static const library = 'Bibliothèque';
   static const statistics = 'Statistiques';
   static const settings = 'Réglages';
+  static const backupTitle = 'Sauvegarde';
+  static const backupExport = 'Exporter la bibliothèque';
+  static const backupExportWarningTitle = 'Exporter la bibliothèque ?';
+  static const backupExportWarning =
+      'Le fichier contiendra des données personnelles, dont les noms des '
+      'personnes à qui tu prêtes des livres. Il ne sera pas chiffré. '
+      'Conserve-le dans un endroit sûr.';
+  static const backupExportSuccessTitle = 'Sauvegarde enregistrée';
+  static String backupExportSuccess(int count) =>
+      '$count ${count == 1 ? 'livre exporté' : 'livres exportés'}. '
+      'Vérifie que le fichier enregistré '
+      'est bien présent avant de quitter.';
+  static String backupSuggestedName(DateTime date) =>
+      'bookshelf-sauvegarde-${date.year.toString().padLeft(4, '0')}-'
+      '${date.month.toString().padLeft(2, '0')}-'
+      '${date.day.toString().padLeft(2, '0')}.json';
+  static const backupVerify = 'Vérifier un fichier de sauvegarde';
+  static const backupRestore = 'Restaurer une sauvegarde';
+  static const backupPreviewTitle = 'Aperçu de la sauvegarde';
+  static const backupExportedAt = 'Date de création';
+  static const backupAppVersion = 'Version de Bookshelf';
+  static const backupFormatVersion = 'Version du format';
+  static const backupWorks = 'Livres';
+  static const backupCopies = 'Exemplaires';
+  static const backupReadings = 'Lectures';
+  static const backupLoans = 'Prêts et emprunts';
+  static const backupCollections = 'Collections';
+  static const backupWarnings = 'Avertissements';
+  static const backupConfirmTitle = 'Remplacer la bibliothèque ?';
+  static String backupConfirmMessage(int current, int incoming) =>
+      'Cette opération remplacera les $current livres actuels par les '
+      '$incoming livres de la sauvegarde. Une sauvegarde de sécurité sera '
+      'créée avant le remplacement.';
+  static const backupReplace = 'Remplacer ma bibliothèque';
+  static const backupRestoreSuccess = 'Bibliothèque restaurée.';
+  static const backupNewerVersion =
+      'Ce fichier a été créé par une version plus récente de l’application.';
+  static const backupInvalidFile =
+      'Le fichier de sauvegarde est invalide. Vérifie les problèmes suivants :';
+  static const backupInvalidJson = 'Le fichier JSON est invalide.';
+  static const backupUnknownFormat = 'Le format de sauvegarde est inconnu.';
+  static const backupTooLarge =
+      'Le fichier de sauvegarde dépasse la taille maximale de 50 Mo.';
+  static const backupRestoreFailed =
+      'La restauration a échoué. La bibliothèque n’a pas été modifiée.';
+  static const backupExportFailed = 'Impossible d’exporter la bibliothèque.';
+  static const backupFileReadFailed = 'Impossible de lire ce fichier.';
+  static const backupSafetySaveFailed =
+      'La sauvegarde de sécurité a échoué. La bibliothèque n’a pas été modifiée.';
+  static const backupSafetyList = 'Sauvegardes de sécurité';
+  static const backupNoSafetyBackups = 'Aucune sauvegarde de sécurité.';
+  static const backupSafetyRestore = 'Restaurer';
+  static const backupSettingsDescription =
+      'Exporter, vérifier et restaurer une sauvegarde JSON.';
+  static const backupOperationInProgress = 'Opération de sauvegarde en cours';
+  static const backupDateLabel = 'Sauvegarde du';
+  static const backupInspectFailed =
+      'Impossible de vérifier le fichier de sauvegarde.';
+  static const backupSafetyListFailed =
+      'Impossible de charger les sauvegardes de sécurité.';
   static const addBook = 'Ajouter un livre';
   static const searchBooks = 'Rechercher un livre';
   static const emptyLibrary = 'Votre bibliothèque est encore vide.';

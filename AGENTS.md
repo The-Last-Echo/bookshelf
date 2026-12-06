@@ -25,6 +25,9 @@
   depuis l'horloge injectable en heure locale.
 - Toute modification du schéma exige une migration Drift et un nouvel export
   dans `drift_schemas/`.
+- Toute modification du schéma (table ou colonne) exige de mettre à jour
+  l'export et l'import de sauvegarde, `docs/backup-format.md` (avec une
+  nouvelle `format_version` si le format change) et leurs tests.
 - Les fichiers de `test/data/database/generated_migrations/` sont générés ;
   toute modification à la main doit être documentée dans l'ADR de la migration.
 - Ne jamais ajouter, lire ni demander de clé de signature, de keystore ou de
@@ -44,3 +47,5 @@
 - `flutter_riverpod` : gestion de l'état et injection des dépendances.
 - `go_router` : déclaration des routes et navigation dans l'application.
 - `material_ui` : composants Material de l'interface Flutter.
+- `file_picker` : choix d'un fichier JSON de sauvegarde à importer ou à exporter.
+- `path_provider` : accès au dossier privé de sauvegardes de sécurité de l'application.
