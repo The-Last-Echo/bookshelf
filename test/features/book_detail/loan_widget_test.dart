@@ -184,6 +184,30 @@ void main() {
     expect(await database.select(database.loans).get(), hasLength(1));
   });
 
+  loanWidgetTest('loan date defaults use the local day of a UTC clock', (
+    tester,
+  ) async {
+    now = DateTime.utc(2026, 12, 6, 12);
+    final workId = await createOwnedWork('Horloge UTC');
+    final copyId = await onlyCopyIdForWork(workId);
+    await pumpApp(tester);
+    await openDetail(tester, 'Horloge UTC');
+    await openLendDialog(tester, copyId);
+
+    final localNow = now.toLocal();
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('loan-start-date')),
+        matching: find.text(
+          Strings.formatDate(
+            DateTime(localNow.year, localNow.month, localNow.day),
+          ),
+        ),
+      ),
+      findsOneWidget,
+    );
+  });
+
   loanWidgetTest(
     'empty name, future start and due date before start show errors',
     (tester) async {

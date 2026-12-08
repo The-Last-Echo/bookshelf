@@ -16,13 +16,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
-  final fixedNow = DateTime.utc(2026, 3, 4, 12);
+  var fixedNow = DateTime(2026, 3, 4, 12);
   late AppDatabase database;
   late _TestBackupService backupService;
   late _FakeGateway gateway;
   late _FakeSafetyStore safetyStore;
 
   setUp(() {
+    fixedNow = DateTime(2026, 3, 4, 12);
     database = AppDatabase.forTesting();
     backupService = _TestBackupService(database, () => fixedNow);
     gateway = _FakeGateway();
@@ -130,6 +131,32 @@ void main() {
     expect(json['format'], 'bookshelf-backup');
     expect(json['app_version'], appVersion);
     expect(find.text(Strings.backupExportSuccess(1)), findsOneWidget);
+  });
+
+  backupWidgetTest('export filename uses the local date at 23:30', (
+    tester,
+  ) async {
+    fixedNow = DateTime(2026, 12, 6, 23, 30);
+    await openBackupScreen(tester);
+    await tester.tap(find.text(Strings.backupExport));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(Strings.backupExport).last);
+    await tester.pumpAndSettle();
+
+    expect(gateway.savedName, 'bookshelf-sauvegarde-2026-12-06.json');
+  });
+
+  backupWidgetTest('export filename uses the local date at 00:30', (
+    tester,
+  ) async {
+    fixedNow = DateTime(2026, 12, 7, 0, 30);
+    await openBackupScreen(tester);
+    await tester.tap(find.text(Strings.backupExport));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(Strings.backupExport).last);
+    await tester.pumpAndSettle();
+
+    expect(gateway.savedName, 'bookshelf-sauvegarde-2026-12-07.json');
   });
 
   backupWidgetTest('export cancellation shows no success message', (

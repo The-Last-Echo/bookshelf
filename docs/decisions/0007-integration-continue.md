@@ -17,6 +17,9 @@
   généré suivi dans `lib/` est déjà à jour.
 - La CI ne signe pas l'application et ne publie ni artefact ni version. Elle ne
   requiert aucun secret.
+- La suite de tests s'exécute sous UTC, America/Los_Angeles et Pacific/Auckland.
+  Un serveur configuré en UTC ne détecte pas les erreurs qui confondent le jour
+  local de l'utilisateur avec le jour UTC.
 
 ## Contrôles de la CI
 

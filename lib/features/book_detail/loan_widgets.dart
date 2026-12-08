@@ -235,14 +235,14 @@ class LendCopyDialog extends ConsumerStatefulWidget {
 
 class _LendCopyDialogState extends ConsumerState<LendCopyDialog> {
   final _formKey = GlobalKey<FormState>();
-  late DateTime _startedOn = calendarDate(ref.read(clockProvider)());
+  late DateTime _startedOn = calendarDate(ref.read(clockProvider)().toLocal());
   DateTime? _dueOn;
   String _personName = '';
   String? _errorMessage;
   bool _dateErrorsVisible = false;
   bool _saving = false;
 
-  DateTime get _today => calendarDate(ref.read(clockProvider)());
+  DateTime get _today => calendarDate(ref.read(clockProvider)().toLocal());
 
   Future<void> _pickDate({required bool dueDate}) async {
     final initial = dueDate ? (_dueOn ?? _startedOn) : _startedOn;
@@ -375,12 +375,12 @@ class ReturnLoanDialog extends ConsumerStatefulWidget {
 }
 
 class _ReturnLoanDialogState extends ConsumerState<ReturnLoanDialog> {
-  late DateTime _returnedOn = calendarDate(ref.read(clockProvider)());
+  late DateTime _returnedOn = calendarDate(ref.read(clockProvider)().toLocal());
   bool _showDateError = false;
   bool _saving = false;
   String? _errorMessage;
 
-  DateTime get _today => calendarDate(ref.read(clockProvider)());
+  DateTime get _today => calendarDate(ref.read(clockProvider)().toLocal());
 
   Future<void> _pickDate() async {
     final selected = await showDatePicker(

@@ -44,7 +44,9 @@ class _AddBookScreenState extends ConsumerState<AddBookScreen> {
   final List<String> _genres = [];
   DateTime? _purchaseDate;
   String _ownership = 'owned';
-  late DateTime _borrowStartedOn = calendarDate(ref.read(clockProvider)());
+  late DateTime _borrowStartedOn = calendarDate(
+    ref.read(clockProvider)().toLocal(),
+  );
   DateTime? _borrowDueOn;
   bool _loanDateErrorsVisible = false;
   Work? _workToEdit;
@@ -122,7 +124,9 @@ class _AddBookScreenState extends ConsumerState<AddBookScreen> {
   }
 
   Future<void> _selectPurchaseDate() async {
-    final today = localLoanDate(calendarDate(ref.read(clockProvider)()));
+    final today = localLoanDate(
+      calendarDate(ref.read(clockProvider)().toLocal()),
+    );
     final date = await showDatePicker(
       context: context,
       initialDate: _purchaseDate == null
@@ -212,7 +216,7 @@ class _AddBookScreenState extends ConsumerState<AddBookScreen> {
     if (!_formKey.currentState!.validate()) {
       return;
     }
-    final today = calendarDate(ref.read(clockProvider)());
+    final today = calendarDate(ref.read(clockProvider)().toLocal());
     if (includesCopy &&
         _ownership == 'borrowed' &&
         (_borrowStartedOn.isAfter(today) ||
@@ -364,7 +368,7 @@ class _AddBookScreenState extends ConsumerState<AddBookScreen> {
   @override
   Widget build(BuildContext context) {
     final includesCopy = !_isEditing && (!_isAddingEdition || _includeCopy);
-    final today = calendarDate(ref.watch(clockProvider)());
+    final today = calendarDate(ref.watch(clockProvider)().toLocal());
     if (_isLoading) {
       return Scaffold(
         appBar: AppBar(title: const Text(Strings.loading)),

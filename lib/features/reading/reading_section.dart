@@ -99,7 +99,7 @@ class _ReadingContent extends ConsumerWidget {
   }
 
   Future<void> _startReading(BuildContext context, WidgetRef ref) async {
-    final today = _calendarToday(ref.read(clockProvider)());
+    final today = _calendarToday(ref.read(clockProvider)().toLocal());
     final startedOn = await showDialog<DateTime>(
       context: context,
       builder: (context) => _ReadingDateDialog(
@@ -124,7 +124,7 @@ class _ReadingContent extends ConsumerWidget {
   }
 
   Future<void> _markAsRead(BuildContext context, WidgetRef ref) async {
-    final today = _calendarToday(ref.read(clockProvider)());
+    final today = _calendarToday(ref.read(clockProvider)().toLocal());
     final result = await showDialog<_MarkAsReadResult>(
       context: context,
       builder: (context) => _MarkAsReadDialog(today: today),
@@ -180,7 +180,7 @@ class _ReadingContent extends ConsumerWidget {
     WidgetRef ref,
     ReadingWithProgress item,
   ) async {
-    final today = _calendarToday(ref.read(clockProvider)());
+    final today = _calendarToday(ref.read(clockProvider)().toLocal());
     final result = await showDialog<_FinishReadingResult>(
       context: context,
       builder: (context) => _FinishReadingDialog(
@@ -234,7 +234,7 @@ class _ReadingContent extends ConsumerWidget {
     }
 
     try {
-      final today = _calendarToday(ref.read(clockProvider)());
+      final today = _calendarToday(ref.read(clockProvider)().toLocal());
       await ref
           .read(readingRepositoryProvider)
           .abandonReading(item.reading.id, _toUtcCalendarDate(today));

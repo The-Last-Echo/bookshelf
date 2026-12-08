@@ -1,6 +1,4 @@
-import 'package:drift/native.dart';
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:bookshelf/data/backup/backup_service.dart';
 import 'package:bookshelf/data/database/app_database.dart';
@@ -48,31 +46,34 @@ void main() {
   test(
     'exports progress recorded by the real repository with the local clock',
     () async {
-      final directory = await Directory.systemTemp.createTemp(
-        'bookshelf-progress-export-',
-      );
-      final fileDatabase = AppDatabase(
-        NativeDatabase(File('${directory.path}/bookshelf.sqlite')),
-      );
-      try {
-        final now = DateTime.now();
-        expect(now.isUtc, isFalse);
-        expect(now.timeZoneOffset, isNot(Duration.zero));
-        final repository = DriftReadingRepository(fileDatabase);
-        for (var index = 0; index < 7; index++) {
-          final work = await fileDatabase
-              .into(fileDatabase.works)
-              .insertReturning(
-                WorksCompanion.insert(title: 'Local clock $index'),
-              );
-          final reading = await repository.startReading(
-            work.id,
-            DateTime(now.year, now.month, now.day),
-          );
-          await repository.recordProgress(reading.id, 12);
-        }
+      final localNow = DateTime(2026, 12, 6, 14, 37, 12);
+      var clockCalls = 0;
+      DateTime clock() {
+        final instant = localNow.add(Duration(seconds: clockCalls));
+        clockCalls++;
+        return instant;
+      }
 
-        final rawRows = await fileDatabase.customSelect('''
+      final repository = DriftReadingRepository(database, clock: clock);
+      final expectedInstants = <DateTime>[];
+      for (var index = 0; index < 7; index++) {
+        final work = await database
+            .into(database.works)
+            .insertReturning(
+              WorksCompanion.insert(title: 'Local clock $index'),
+            );
+        final reading = await repository.startReading(
+          work.id,
+          DateTime(localNow.year, localNow.month, localNow.day),
+        );
+        expectedInstants.add(clock().toUtc());
+        // recordProgress uses the next clock value; keep the expectation in
+        // lockstep with the repository's injected clock.
+        clockCalls--;
+        await repository.recordProgress(reading.id, 12);
+      }
+
+      final rawRows = await database.customSelect('''
           SELECT typeof(progress.recorded_at) AS stored_type,
                  progress.recorded_at,
                  typeof(progress.created_at) AS audit_type,
@@ -82,30 +83,42 @@ void main() {
           FROM reading_progress progress
           JOIN readings reading ON reading.id = progress.reading_id
         ''').get();
-        expect(rawRows, hasLength(7));
-        for (final raw in rawRows) {
-          expect(raw.read<String>('stored_type'), 'integer');
-          expect(raw.read<String>('audit_type'), 'integer');
-          expect(raw.read<String>('calendar_type'), 'integer');
-          expect(raw.read<int>('calendar_date') % 86400, 0);
-          expect(
-            raw.read<int>('recorded_at'),
-            raw.read<int>('created_at'),
-            reason: 'Les deux valeurs sont stockées en secondes Unix.',
-          );
-          expect(raw.read<int>('recorded_at'), inInclusiveRange(1e9, 1e10));
-        }
-
-        final fileService = BackupService(fileDatabase);
-        final json = await fileService.exportJson(appVersion: '1');
+      expect(rawRows, hasLength(7));
+      for (final raw in rawRows) {
+        expect(raw.read<String>('stored_type'), 'integer');
+        expect(raw.read<String>('audit_type'), 'integer');
+        expect(raw.read<String>('calendar_type'), 'integer');
+        expect(raw.read<int>('calendar_date') % 86400, 0);
         expect(
-          () => fileService.inspect(json),
-          returnsNormally,
-          reason: 'recorded_at doit être exporté comme instant ISO-8601 UTC.',
+          raw.read<int>('recorded_at'),
+          raw.read<int>('created_at'),
+          reason: 'Les deux valeurs sont stockées en secondes Unix.',
         );
-      } finally {
-        await fileDatabase.close();
-        await directory.delete(recursive: true);
+        expect(raw.read<int>('recorded_at'), inInclusiveRange(1e9, 1e10));
+      }
+
+      final json = await service.exportJson(appVersion: '1');
+      expect(() => service.inspect(json), returnsNormally);
+      final preview = service.inspect(json);
+      expect(preview.warnings, isEmpty);
+      final progressRows = _rowsByTable(json)['reading_progress']!;
+      expect(progressRows, hasLength(7));
+      for (var index = 0; index < progressRows.length; index++) {
+        final recordedAt = progressRows[index]['recorded_at'] as String;
+        expect(recordedAt, endsWith('Z'));
+        expect(recordedAt, expectedInstants[index].toIso8601String());
+        final exportedInstant = DateTime.parse(recordedAt);
+        expect(exportedInstant.isUtc, isTrue);
+        expect(
+          DateTime.utc(
+                exportedInstant.year,
+                exportedInstant.month,
+                exportedInstant.day,
+              ) !=
+              exportedInstant,
+          isTrue,
+          reason: 'L’instant ne doit pas être à minuit UTC.',
+        );
       }
     },
   );
@@ -161,61 +174,59 @@ void main() {
     expect(
       unexercisedColumns,
       isEmpty,
-      reason: 'Colonnes de date sans valeur non nulle : '
+      reason:
+          'Colonnes de date sans valeur non nulle : '
           '${unexercisedColumns.join(', ')}',
     );
-    expect(
-      deletedAtExercised,
-      isTrue,
-      reason: 'deleted_at doit être exercée.',
-    );
+    expect(deletedAtExercised, isTrue, reason: 'deleted_at doit être exercée.');
   });
 
-  test('round-trips records written by the real repositories and local clock', () async {
-    final now = DateTime.now();
-    expect(now.isUtc, isFalse);
-    final today = DateTime(now.year, now.month, now.day);
-    final works = DriftWorkRepository(database);
-    final work = await works.createWork(
-      title: 'Repository export',
-      authors: ['Export author'],
-      genres: ['Export genre'],
-      summary: 'Written through repositories',
-      edition: const EditionDraft(pageCount: 80),
-      copy: CopyDraft(purchaseDate: today),
-    );
-    await works.setFavorite(work.id, true);
-    final copy = await (database.select(database.copies)
-      ..where((row) => row.deletedAt.isNull())).getSingle();
-    await DriftLoanRepository(database).lendCopy(
-      copy.id,
-      'Reader',
-      today,
-      today.add(const Duration(days: 7)),
-    );
-    final collectionRepository = DriftCollectionRepository(database);
-    final collection = await collectionRepository.createCollection('Shelf');
-    await collectionRepository.setWorkCollections(work.id, {collection.id});
-    final readingRepository = DriftReadingRepository(database);
-    final reading = await readingRepository.startReading(work.id, today);
-    await readingRepository.recordProgress(reading.id, 12);
-
-    final beforeJson = await service.exportJson(appVersion: '1');
-    service.inspect(beforeJson);
-    final beforeTables = _rowsByTable(beforeJson);
-    await service.restoreReplacingAll(beforeJson);
-    final afterTables = _rowsByTable(
-      await service.exportJson(appVersion: '1'),
-    );
-    expect(afterTables.keys, beforeTables.keys);
-    for (final table in beforeTables.keys) {
-      expect(
-        afterTables[table],
-        beforeTables[table],
-        reason: 'Différence après aller-retour dans $table.',
+  test(
+    'round-trips records written by the real repositories and local clock',
+    () async {
+      final now = DateTime.now();
+      expect(now.isUtc, isFalse);
+      final today = DateTime(now.year, now.month, now.day);
+      final works = DriftWorkRepository(database);
+      final work = await works.createWork(
+        title: 'Repository export',
+        authors: ['Export author'],
+        genres: ['Export genre'],
+        summary: 'Written through repositories',
+        edition: const EditionDraft(pageCount: 80),
+        copy: CopyDraft(purchaseDate: today),
       );
-    }
-  });
+      await works.setFavorite(work.id, true);
+      final copy = await (database.select(
+        database.copies,
+      )..where((row) => row.deletedAt.isNull())).getSingle();
+      await DriftLoanRepository(
+        database,
+      ).lendCopy(copy.id, 'Reader', today, today.add(const Duration(days: 7)));
+      final collectionRepository = DriftCollectionRepository(database);
+      final collection = await collectionRepository.createCollection('Shelf');
+      await collectionRepository.setWorkCollections(work.id, {collection.id});
+      final readingRepository = DriftReadingRepository(database);
+      final reading = await readingRepository.startReading(work.id, today);
+      await readingRepository.recordProgress(reading.id, 12);
+
+      final beforeJson = await service.exportJson(appVersion: '1');
+      service.inspect(beforeJson);
+      final beforeTables = _rowsByTable(beforeJson);
+      await service.restoreReplacingAll(beforeJson);
+      final afterTables = _rowsByTable(
+        await service.exportJson(appVersion: '1'),
+      );
+      expect(afterTables.keys, beforeTables.keys);
+      for (final table in beforeTables.keys) {
+        expect(
+          afterTables[table],
+          beforeTables[table],
+          reason: 'Différence après aller-retour dans $table.',
+        );
+      }
+    },
+  );
 
   test('round-trips every table and all rich library data', () async {
     await _insertRichLibrary(database);
@@ -827,7 +838,6 @@ Future<void> _insertRichLibrary(AppDatabase database) async {
   await (database.update(database.readings)
         ..where((row) => row.id.equals(abandoned.id)))
       .write(ReadingsCompanion(deletedAt: Value(DateTime.utc(2026, 5, 2))));
-
 }
 
 Future<List<Map<String, Object?>>> _snapshot(AppDatabase database) async {

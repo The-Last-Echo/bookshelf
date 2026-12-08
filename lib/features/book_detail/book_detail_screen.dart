@@ -229,7 +229,7 @@ class _WorkDetailBody extends ConsumerWidget {
     final loansValue = ref.watch(watchLoansForWorkProvider(work.id));
     final collectionValue = ref.watch(watchCollectionsForWorkProvider(work.id));
     final loans = loansValue.asData?.value;
-    final today = ref.watch(clockProvider)();
+    final today = ref.watch(clockProvider)().toLocal();
     final displayedRating = readings == null
         ? null
         : displayedRatingForWork(readings.map((item) => item.reading));
@@ -591,7 +591,7 @@ class _AddCopyDialogState extends ConsumerState<_AddCopyDialog> {
   final _personNameController = TextEditingController();
   String _ownership = 'owned';
   DateTime? _purchaseDate;
-  late DateTime _startedOn = calendarDate(ref.read(clockProvider)());
+  late DateTime _startedOn = calendarDate(ref.read(clockProvider)().toLocal());
   DateTime? _dueOn;
   bool _dateErrorsVisible = false;
 
@@ -618,7 +618,9 @@ class _AddCopyDialogState extends ConsumerState<_AddCopyDialog> {
   }
 
   Future<void> _selectDate() async {
-    final today = localLoanDate(calendarDate(ref.read(clockProvider)()));
+    final today = localLoanDate(
+      calendarDate(ref.read(clockProvider)().toLocal()),
+    );
     final date = await showDatePicker(
       context: context,
       initialDate: _purchaseDate == null
@@ -665,7 +667,9 @@ class _AddCopyDialogState extends ConsumerState<_AddCopyDialog> {
       return;
     }
     if (_ownership == 'borrowed' &&
-        (_startedOn.isAfter(calendarDate(ref.read(clockProvider)())) ||
+        (_startedOn.isAfter(
+              calendarDate(ref.read(clockProvider)().toLocal()),
+            ) ||
             (_dueOn != null && _dueOn!.isBefore(_startedOn)))) {
       return;
     }
@@ -692,7 +696,7 @@ class _AddCopyDialogState extends ConsumerState<_AddCopyDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final today = calendarDate(ref.watch(clockProvider)());
+    final today = calendarDate(ref.watch(clockProvider)().toLocal());
     return AlertDialog(
       key: const ValueKey('add-copy-dialog'),
       title: const Text(Strings.addCopy),
