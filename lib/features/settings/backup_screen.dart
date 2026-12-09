@@ -252,8 +252,9 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
         return;
       }
 
+      late final BackupRestoreResult restoreResult;
       try {
-        await service.restoreReplacingAll(json);
+        restoreResult = await service.restoreReplacingAll(json);
       } catch (error, stackTrace) {
         _reportFailure(_BackupFailureStage.replacement, error, stackTrace);
         return;
@@ -266,7 +267,13 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
       messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(
-          const SnackBar(content: Text(Strings.backupRestoreSuccess)),
+          SnackBar(
+            content: Text(
+              restoreResult.networkWasEnabled
+                  ? Strings.backupRestoreSuccessNetworkDisabled
+                  : Strings.backupRestoreSuccess,
+            ),
+          ),
         );
     } finally {
       if (mounted) setState(() => _busy = false);

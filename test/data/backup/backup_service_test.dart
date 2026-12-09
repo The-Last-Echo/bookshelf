@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:bookshelf/data/backup/backup_service.dart';
 import 'package:bookshelf/data/database/app_database.dart';
@@ -42,6 +43,69 @@ void main() {
       reason: 'Toute table obsolète doit être retirée de la sauvegarde.',
     );
   });
+
+  test('exports format v2 with application settings', () async {
+    await database
+        .into(database.appSettings)
+        .insert(
+          AppSettingsCompanion.insert(
+            key: 'source_bnf_enabled',
+            value: 'false',
+          ),
+        );
+    final root = jsonDecode(
+      await service.exportJson(appVersion: '1'),
+    ) as Map<String, dynamic>;
+    expect(root['format_version'], 2);
+    expect(
+      _rowsByTable(jsonEncode(root))['app_settings']!.single['value'],
+      'false',
+    );
+  });
+
+  test('imports a minimal v1 backup without app settings', () async {
+    final json = await File('test/fixtures/backup/minimal_v1.json')
+        .readAsString();
+    expect(service.inspect(json).formatVersion, 1);
+    await service.restoreReplacingAll(json);
+    expect(await database.select(database.appSettings).get(), isEmpty);
+  });
+
+  test(
+    'restoration disables online lookup and restores other settings',
+    () async {
+      final backup = jsonDecode(
+        await service.exportJson(appVersion: '1'),
+      ) as Map<String, dynamic>;
+      _rows(backup, 'app_settings').add({
+        'id': 'setting-online',
+        'created_at': '2026-01-01T00:00:00Z',
+        'updated_at': '2026-01-01T00:00:00Z',
+        'deleted_at': null,
+        'key': 'online_lookup_enabled',
+        'value': 'true',
+      });
+      _rows(backup, 'app_settings').add({
+        'id': 'setting-bnf',
+        'created_at': '2026-01-01T00:00:00Z',
+        'updated_at': '2026-01-01T00:00:00Z',
+        'deleted_at': null,
+        'key': 'source_bnf_enabled',
+        'value': 'false',
+      });
+      final result = await service.restoreReplacingAll(jsonEncode(backup));
+      final settings = await database.select(database.appSettings).get();
+      expect(
+        settings.singleWhere((row) => row.key == 'online_lookup_enabled').value,
+        'false',
+      );
+      expect(
+        settings.singleWhere((row) => row.key == 'source_bnf_enabled').value,
+        'false',
+      );
+      expect(result.networkWasEnabled, isTrue);
+    },
+  );
 
   test(
     'exports progress recorded by the real repository with the local clock',
@@ -125,6 +189,9 @@ void main() {
 
   test('exports every Drift date column as an ISO-8601 UTC string', () async {
     await _insertRichLibrary(database);
+    await database
+        .into(database.appSettings)
+        .insert(AppSettingsCompanion.insert(key: 'date-test', value: 'true'));
     final root = jsonDecode(
       await service.exportJson(appVersion: '1'),
     ) as Map<String, dynamic>;
@@ -399,7 +466,7 @@ void main() {
     final invalidCases = <String, void Function(Map<String, dynamic>)>{
       'invalid JSON': (_) {},
       'unknown format': (backup) => backup['format'] = 'other',
-      'newer format version': (backup) => backup['format_version'] = 2,
+      'newer format version': (backup) => backup['format_version'] = 3,
       'missing table': (backup) => (backup['tables'] as List)
           .cast<Map<String, dynamic>>()
           .removeWhere((table) => table['name'] == 'authors'),
@@ -595,6 +662,7 @@ Set<String> get _backupTableNames => {
   'work_authors',
   'work_genres',
   'collection_works',
+  'app_settings',
 };
 
 List<Map<String, dynamic>> _rows(Map<String, dynamic> backup, String name) {

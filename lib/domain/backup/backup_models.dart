@@ -60,7 +60,8 @@ class BackupPreview {
 }
 
 class BackupRestoreResult {
-  const BackupRestoreResult(this.rowCounts);
+  const BackupRestoreResult(this.rowCounts, {this.networkWasEnabled = false});
 
   final Map<String, int> rowCounts;
+  final bool networkWasEnabled;
 }

@@ -4,6 +4,7 @@
 
 ### Ajouté
 
+- Réglages : sources en ligne désactivées par défaut.
 - La bibliothèque peut être exportée, vérifiée et restaurée depuis une sauvegarde.
 - Les livres peuvent être marqués comme favoris et la bibliothèque peut être
   filtrée pour n’afficher que les favoris.

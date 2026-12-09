@@ -1,0 +1,65 @@
+{
+  "format": "bookshelf-backup",
+  "format_version": 1,
+  "app_version": "0.1.0",
+  "database_schema_version": 4,
+  "exported_at": "2026-12-08T12:00:00Z",
+  "tables": [
+    {
+      "name": "authors",
+      "rows": []
+    },
+    {
+      "name": "genres",
+      "rows": []
+    },
+    {
+      "name": "works",
+      "rows": []
+    },
+    {
+      "name": "collections",
+      "rows": []
+    },
+    {
+      "name": "editions",
+      "rows": []
+    },
+    {
+      "name": "copies",
+      "rows": []
+    },
+    {
+      "name": "readings",
+      "rows": []
+    },
+    {
+      "name": "reading_progress",
+      "rows": []
+    },
+    {
+      "name": "loans",
+      "rows": []
+    },
+    {
+      "name": "quotes",
+      "rows": []
+    },
+    {
+      "name": "notes",
+      "rows": []
+    },
+    {
+      "name": "work_authors",
+      "rows": []
+    },
+    {
+      "name": "work_genres",
+      "rows": []
+    },
+    {
+      "name": "collection_works",
+      "rows": []
+    }
+  ]
+}

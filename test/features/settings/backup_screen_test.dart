@@ -354,7 +354,7 @@ void main() {
         .insert(WorksCompanion.insert(title: 'Original'));
     final newer =
         jsonDecode(await makeBackup('Incoming')) as Map<String, dynamic>;
-    newer['format_version'] = 2;
+    newer['format_version'] = 3;
     gateway.selectedBytes = Uint8List.fromList(utf8.encode(jsonEncode(newer)));
     await openBackupScreen(tester);
 

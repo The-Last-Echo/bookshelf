@@ -28,6 +28,9 @@
 - Toute modification du schéma (table ou colonne) exige de mettre à jour
   l'export et l'import de sauvegarde, `docs/backup-format.md` (avec une
   nouvelle `format_version` si le format change) et leurs tests.
+- Tout réglage passe par `SettingsRepository`. Aucun accès réseau sans que
+  `OnlineAccessPolicy` l'autorise. Toute nouvelle table exige la mise à jour
+  de la sauvegarde.
 - Les fichiers de `test/data/database/generated_migrations/` sont générés ;
   toute modification à la main doit être documentée dans l'ADR de la migration.
 - Ne jamais ajouter, lire ni demander de clé de signature, de keystore ou de

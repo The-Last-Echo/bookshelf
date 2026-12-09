@@ -28,7 +28,12 @@ void main() {
         await oldDatabase.close();
 
         final migratedDatabase = AppDatabase(schema.newConnection());
-        await verifier.migrateAndValidate(migratedDatabase, 4);
+        await verifier.migrateAndValidate(migratedDatabase, 5);
+        await migratedDatabase
+            .into(migratedDatabase.appSettings)
+            .insert(
+              AppSettingsCompanion.insert(key: 'migration-test', value: 'true'),
+            );
         final sourceService = BackupService(
           migratedDatabase,
           clock: () => DateTime.utc(2026, 12, 6, 12),

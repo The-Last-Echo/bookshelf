@@ -75,6 +75,22 @@ class Strings {
       'créée avant le remplacement.';
   static const backupReplace = 'Remplacer ma bibliothèque';
   static const backupRestoreSuccess = 'Bibliothèque restaurée.';
+  static const backupRestoreSuccessNetworkDisabled =
+      'Bibliothèque restaurée. La recherche en ligne a été désactivée pour protéger ta vie privée.';
+  static const onlineSourcesTitle = 'Sources en ligne';
+  static const onlineSourcesDisabled = 'Désactivé';
+  static const onlineSourcesEnabled = 'Activé';
+  static const onlineLookupEnabled = 'Activer la recherche en ligne';
+  static const onlinePrivacyExplanation =
+      'Quand cette option est activée, seuls l’ISBN ou le texte recherché sont '
+      'envoyés au site interrogé, avec ton adresse IP. Le contenu de ta '
+      'bibliothèque n’est jamais envoyé. Aucun compte ni identifiant n’est '
+      'utilisé. Rien n’est envoyé lorsque cette option est désactivée et '
+      'l’application reste entièrement utilisable hors ligne.';
+  static const openLibrary = 'Open Library';
+  static const openLibraryDescription = 'Recherche des informations de livres.';
+  static const bnf = 'BnF';
+  static const bnfDescription = 'Recherche dans le catalogue de la BnF.';
   static const backupNewerVersion =
       'Ce fichier a été créé par une version plus récente de l’application.';
   static const backupInvalidFile =

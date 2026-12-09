@@ -1,6 +1,6 @@
 # Format de sauvegarde Bookshelf
 
-Cette spécification décrit la version 1 des fichiers JSON produits par
+Cette spécification décrit la version 2 des fichiers JSON produits par
 Bookshelf. Une sauvegarde contient toutes les données de bibliothèque, sans
 chiffrement. Ne partagez pas un fichier si son contenu est confidentiel.
 
@@ -11,7 +11,7 @@ La racine est un objet JSON avec les propriétés suivantes :
 | Propriété | Type | Description |
 | --- | --- | --- |
 | `format` | texte | Toujours `bookshelf-backup`. |
-| `format_version` | entier | Version du format, actuellement `1`. |
+| `format_version` | entier | Version du format, actuellement `2`. |
 | `app_version` | texte | Version de l'application ayant produit le fichier. |
 | `database_schema_version` | entier | Version du schéma Drift à l'export. |
 | `exported_at` | texte | Instant d'export en ISO-8601 UTC, terminé par `Z`. |
@@ -57,6 +57,21 @@ est exhaustive et suit l'ordre d'écriture dans chaque ligne.
 | `work_authors` | `id`, `created_at`, `updated_at`, `deleted_at`, `work_id`, `author_id` |
 | `work_genres` | `id`, `created_at`, `updated_at`, `deleted_at`, `work_id`, `genre_id` |
 | `collection_works` | `id`, `created_at`, `updated_at`, `deleted_at`, `collection_id`, `work_id` |
+
+## Évolution de la version 2
+
+La version 2 ajoute `app_settings` avec les colonnes `id`, `created_at`,
+`updated_at`, `deleted_at`, `key` et `value`. L'export inclut toutes les
+entrées de réglages. L'import d'une version 1 traite cette table comme vide.
+Après toute restauration, `online_lookup_enabled` est forcé à `false` dans la
+même transaction ; les autres réglages sont restaurés tels quels.
+
+### Historique des versions
+
+| Version | Changement |
+| --- | --- |
+| 1 | Export et restauration de toutes les tables de bibliothèque. |
+| 2 | Ajout des réglages de l'application et désactivation de la recherche en ligne après restauration. |
 
 ## Import et compatibilité
 

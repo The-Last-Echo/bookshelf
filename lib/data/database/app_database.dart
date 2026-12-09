@@ -19,6 +19,7 @@ part 'tables/quotes.dart';
 part 'tables/notes.dart';
 part 'tables/collections.dart';
 part 'tables/collection_works.dart';
+part 'tables/app_settings.dart';
 
 @DriftDatabase(
   tables: [
@@ -36,6 +37,7 @@ part 'tables/collection_works.dart';
     Notes,
     Collections,
     CollectionWorks,
+    AppSettings,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -45,11 +47,12 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting() : super(NativeDatabase.memory());
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onUpgrade: (m, from, to) async {
+      if (from < 5) await m.createTable(appSettings);
       if (from < 4) {
         await m.addColumn(works, works.isFavorite);
       }

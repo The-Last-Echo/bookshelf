@@ -21,11 +21,34 @@ import '../domain/repositories/loan_repository.dart';
 import '../domain/repositories/collection_repository.dart';
 import '../domain/repositories/reading_repository.dart';
 import '../domain/repositories/work_repository.dart';
+import '../domain/repositories/settings_repository.dart';
+import '../domain/models/online_access_policy.dart';
+import '../data/repositories/drift_settings_repository.dart';
 
 final appDatabaseProvider = Provider<AppDatabase>((ref) {
   final database = AppDatabase();
   ref.onDispose(database.close);
   return database;
+});
+
+final settingsRepositoryProvider = Provider<SettingsRepository>(
+  (ref) => DriftSettingsRepository(
+    ref.watch(appDatabaseProvider),
+    clock: ref.watch(clockProvider),
+  ),
+);
+
+final settingsProvider = StreamProvider<Map<String, bool>>(
+  (ref) => ref.watch(settingsRepositoryProvider).watchSettings(),
+);
+
+final onlineAccessPolicyProvider = Provider<OnlineAccessPolicy>((ref) {
+  final settings =
+      ref.watch(settingsProvider).value ?? DriftSettingsRepository.defaults;
+  return OnlineAccessPolicy(
+    onlineLookupEnabled: settings['online_lookup_enabled'] ?? false,
+    sourceSettings: settings,
+  );
 });
 
 final clockProvider = Provider<DateTime Function()>((ref) => DateTime.now);

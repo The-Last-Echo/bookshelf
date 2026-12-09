@@ -9,6 +9,7 @@ import 'features/library/library_screen.dart';
 import 'features/library/collections_screen.dart';
 import 'features/settings/backup_screen.dart';
 import 'features/settings/settings_screen.dart';
+import 'features/settings/online_sources_screen.dart';
 
 void main() {
   runApp(const ProviderScope(child: BookshelfApp()));
@@ -112,6 +113,10 @@ class _BookshelfAppState extends State<BookshelfApp> {
                   GoRoute(
                     path: 'backup',
                     builder: (context, state) => const BackupScreen(),
+                  ),
+                  GoRoute(
+                    path: 'online-sources',
+                    builder: (context, state) => const OnlineSourcesScreen(),
                   ),
                 ],
               ),

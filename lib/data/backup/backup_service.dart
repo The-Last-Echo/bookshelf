@@ -6,7 +6,7 @@ import '../../domain/backup/backup_models.dart';
 import '../database/app_database.dart';
 
 const _formatName = 'bookshelf-backup';
-const _formatVersion = 1;
+const _formatVersion = 2;
 const _maximumBytes = 50 * 1024 * 1024;
 const _maximumProblems = 20;
 
@@ -55,6 +55,11 @@ final _tables = [
     _field('is_favorite', 'bool'),
   ]),
   _TableSpec('collections', [..._common, _field('name', 'text')]),
+  _TableSpec('app_settings', [
+    ..._common,
+    _field('key', 'text'),
+    _field('value', 'text'),
+  ]),
   _TableSpec(
     'editions',
     [
@@ -319,7 +324,11 @@ class BackupService {
 
     for (final spec in _tables) {
       if (!incoming.containsKey(spec.name)) {
-        problem(spec.name, null, 'table obligatoire absente');
+        if (!(version == 1 && spec.name == 'app_settings')) {
+          problem(spec.name, null, 'table obligatoire absente');
+        } else {
+          incoming[spec.name] = [];
+        }
       }
     }
 
@@ -475,9 +484,15 @@ class BackupService {
           table['name'] as String: (table['rows'] as List)
               .cast<Map<String, dynamic>>(),
     };
+    rowsByTable.putIfAbsent('app_settings', () => <Map<String, dynamic>>[]);
     final rowCounts = {
-      for (final spec in _tables) spec.name: rowsByTable[spec.name]!.length,
+      for (final spec in _tables)
+        spec.name:
+            (rowsByTable[spec.name] ?? const <Map<String, dynamic>>[]).length,
     };
+    final networkWasEnabled = rowsByTable['app_settings']!.any(
+      (row) => row['key'] == 'online_lookup_enabled' && row['value'] == 'true',
+    );
     try {
       await _database.transaction(() async {
         for (final name in _exportTables.reversed) {
@@ -502,6 +517,10 @@ class BackupService {
           }
           if (batch.isNotEmpty) await _insertRows(spec, statement, batch);
         }
+        await _database.customStatement(
+          "UPDATE app_settings SET value = 'false' "
+          "WHERE key = 'online_lookup_enabled'",
+        );
       });
       _database.markTablesUpdated(_database.allTables);
     } catch (error, stackTrace) {
@@ -512,7 +531,7 @@ class BackupService {
         stackTrace: stackTrace,
       );
     }
-    return BackupRestoreResult(rowCounts);
+    return BackupRestoreResult(rowCounts, networkWasEnabled: networkWasEnabled);
   }
 
   Future<void> _insertRows(
