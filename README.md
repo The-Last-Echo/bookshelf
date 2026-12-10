@@ -46,3 +46,13 @@ Consignes du dépôt : [AGENTS.md](AGENTS.md) · [Décisions d'architecture](doc
 ## Licence
 
 [GNU General Public License v3.0](LICENSE).
+
+## Sources de données et licences
+
+La recherche de métadonnées peut interroger explicitement la [BnF](https://catalogue.bnf.fr/)
+(attribution : Bibliothèque nationale de France, données sous [Licence Ouverte](https://www.etalab.gouv.fr/licence-ouverte-open-licence/))
+et [Open Library](https://openlibrary.org/). Les notices sont attribuées à leur
+source ; les conditions varient selon les données cataloguées et les images.
+Les couvertures Open Library sont servies par son API dédiée ; les couvertures
+BnF ne sont pas utilisées tant que leurs conditions de réutilisation ne sont
+pas établies.

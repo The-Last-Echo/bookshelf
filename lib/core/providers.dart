@@ -24,6 +24,12 @@ import '../domain/repositories/work_repository.dart';
 import '../domain/repositories/settings_repository.dart';
 import '../domain/models/online_access_policy.dart';
 import '../data/repositories/drift_settings_repository.dart';
+import 'app_info.dart';
+import '../data/online/http_fetcher.dart';
+import '../data/online/host_rate_limiter.dart';
+import '../data/online/open_library_source.dart';
+import '../data/online/bnf_source.dart';
+import '../domain/services/book_lookup_service.dart';
 
 final appDatabaseProvider = Provider<AppDatabase>((ref) {
   final database = AppDatabase();
@@ -50,6 +56,40 @@ final onlineAccessPolicyProvider = Provider<OnlineAccessPolicy>((ref) {
     sourceSettings: settings,
   );
 });
+
+final httpFetcherProvider = Provider<HttpFetcher>((ref) {
+  final fetcher = IoHttpFetcher(userAgent: bookshelfUserAgent(appVersion));
+  ref.onDispose(fetcher.close);
+  return fetcher;
+});
+
+final hostRateLimiterProvider = Provider<HostRateLimiter>(
+  (ref) => HostRateLimiter(clock: ref.watch(clockProvider)),
+);
+
+final openLibrarySourceProvider = Provider<OpenLibrarySource>(
+  (ref) => OpenLibrarySource(
+    ref.watch(httpFetcherProvider),
+    ref.watch(hostRateLimiterProvider),
+    ref.watch(onlineAccessPolicyProvider),
+  ),
+);
+
+final bnfSourceProvider = Provider<BnfSource>(
+  (ref) => BnfSource(
+    ref.watch(httpFetcherProvider),
+    ref.watch(hostRateLimiterProvider),
+    ref.watch(onlineAccessPolicyProvider),
+  ),
+);
+
+final bookLookupServiceProvider = Provider<BookLookupService>(
+  (ref) => BookLookupService(
+    openLibrary: ref.watch(openLibrarySourceProvider),
+    bnf: ref.watch(bnfSourceProvider),
+    policy: ref.watch(onlineAccessPolicyProvider),
+  ),
+);
 
 final clockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
 

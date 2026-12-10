@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<srw:searchRetrieveResponse xmlns:srw="http://www.loc.gov/zing/srw/"
+ xmlns:mxc="info:lc/xmlns/marcxchange-v2">
+ <srw:records><srw:record><srw:recordData><mxc:record>
+  <mxc:controlfield tag="001">FRBNF00000001</mxc:controlfield>
+  <mxc:datafield tag="200"><mxc:subfield code="a">Notice minimale</mxc:subfield></mxc:datafield>
+ </mxc:record></srw:recordData></srw:record></srw:records>
+</srw:searchRetrieveResponse>

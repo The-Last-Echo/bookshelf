@@ -52,3 +52,6 @@
 - `material_ui` : composants Material de l'interface Flutter.
 - `file_picker` : choix d'un fichier JSON de sauvegarde à importer ou à exporter.
 - `path_provider` : accès au dossier privé de sauvegardes de sécurité de l'application.
+- `xml` : analyse des réponses XML SRU de la BnF.
+
+Les tests n'accèdent jamais au réseau.
