@@ -38,6 +38,7 @@
 
 ### Modifié
 
+- Les données de l’application ne sont plus sauvegardées automatiquement sur le compte Google ; l’export de sauvegarde permet de les conserver ou de changer de téléphone.
 - La nouvelle icône et la palette vert forêt donnent à l’application une
   identité visuelle plus naturelle.
 - La base de données est mise à niveau vers la version 4 pour enregistrer les

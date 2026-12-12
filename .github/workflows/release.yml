@@ -1,0 +1,224 @@
+name: Android release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    name: Flutter checks (${{ matrix.timezone }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        timezone:
+          - UTC
+          - America/Los_Angeles
+          - Pacific/Auckland
+    env:
+      TZ: ${{ matrix.timezone }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version: "3.50.1"
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Generate code
+        run: dart run build_runner build
+
+      - name: Verify generated code is up to date
+        run: git diff --exit-code -- lib/
+
+      - name: Analyze
+        run: flutter analyze
+
+      - name: Test
+        run: flutter test
+
+  package:
+    name: Build and verify signed APK
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version: "3.50.1"
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Verify tag and package version
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          PACKAGE_VERSION="$(sed -n 's/^version: *//p' pubspec.yaml | head -n 1)"
+          VERSION="${PACKAGE_VERSION%%+*}"
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::pubspec.yaml must contain a version in X.Y.Z+N format."
+            exit 1
+          fi
+          if [[ "$GITHUB_EVENT_NAME" == "push" ]]; then
+            TAG_VERSION="${GITHUB_REF_NAME#v}"
+            if [[ ! "$TAG_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::error::The pushed tag must match vX.Y.Z."
+              exit 1
+            fi
+            if [[ "$TAG_VERSION" != "$VERSION" ]]; then
+              echo "::error::Tag version $TAG_VERSION does not match pubspec.yaml version $VERSION."
+              exit 1
+            fi
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Restore signing keystore
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$ANDROID_KEYSTORE_BASE64" || -z "$ANDROID_KEYSTORE_PASSWORD" || -z "$ANDROID_KEY_ALIAS" || -z "$ANDROID_KEY_PASSWORD" ]]; then
+            echo "::error::All four Android signing secrets must be configured."
+            exit 1
+          fi
+          printf '::add-mask::%s\n' "$ANDROID_KEYSTORE_BASE64"
+          printf '::add-mask::%s\n' "$ANDROID_KEYSTORE_PASSWORD"
+          printf '::add-mask::%s\n' "$ANDROID_KEY_ALIAS"
+          printf '::add-mask::%s\n' "$ANDROID_KEY_PASSWORD"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/bookshelf-upload.jks"
+          chmod 600 "$RUNNER_TEMP/bookshelf-upload.jks"
+          test -s "$RUNNER_TEMP/bookshelf-upload.jks"
+
+      - name: Build universal release APK
+        env:
+          ANDROID_KEYSTORE_FILE: ${{ runner.temp }}/bookshelf-upload.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: flutter build apk --release
+
+      - name: Verify APK signature and reject debug certificates
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="build/app/outputs/flutter-apk/app-release.apk"
+          test -s "$APK"
+          APKSIGNER="$(command -v apksigner || true)"
+          if [[ -z "$APKSIGNER" ]]; then
+            SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+            if [[ -n "$SDK_ROOT" && -d "$SDK_ROOT/build-tools" ]]; then
+              APKSIGNER="$(find "$SDK_ROOT/build-tools" -type f -name apksigner -print | sort -V | tail -n 1)"
+            fi
+          fi
+          if [[ -z "$APKSIGNER" || ! -x "$APKSIGNER" ]]; then
+            echo "::error::Could not locate apksigner in the Android SDK."
+            exit 1
+          fi
+          "$APKSIGNER" verify --verbose --print-certs "$APK" | tee "$RUNNER_TEMP/apksigner.txt"
+          if grep -Fq 'CN=Android Debug, O=Android, C=US' "$RUNNER_TEMP/apksigner.txt"; then
+            echo "::error::The APK is signed with the Android debug certificate."
+            exit 1
+          fi
+
+      - name: Prepare release files and notes
+        id: release_files
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="${{ steps.version.outputs.version }}"
+          APK_NAME="bookshelf-${VERSION}.apk"
+          mkdir -p "$RUNNER_TEMP/release-files"
+          cp build/app/outputs/flutter-apk/app-release.apk "$RUNNER_TEMP/release-files/$APK_NAME"
+          HASH="$(sha256sum "$RUNNER_TEMP/release-files/$APK_NAME" | cut -d ' ' -f 1)"
+          printf '%s  %s\n' "$HASH" "$APK_NAME" > "$RUNNER_TEMP/release-files/${APK_NAME}.sha256"
+          if [[ "$GITHUB_EVENT_NAME" == "push" ]]; then
+            python3 tool/extract_release_notes.py "$VERSION" CHANGELOG.md > "$RUNNER_TEMP/release-files/notes.md"
+            printf '\n---\n\nSHA-256 : `%s`\n' "$HASH" >> "$RUNNER_TEMP/release-files/notes.md"
+          fi
+
+      - name: Remove signing keystore
+        if: always()
+        shell: bash
+        run: rm -f "$RUNNER_TEMP/bookshelf-upload.jks"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: bookshelf-release
+          path: ${{ runner.temp }}/release-files/
+          if-no-files-found: error
+          retention-days: 14
+
+  draft-release:
+    name: Create draft GitHub Release
+    if: github.event_name == 'push'
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Download APK artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: bookshelf-release
+          path: release-files
+
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.package.outputs.version }}
+          TAG: ${{ github.ref_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK_NAME="bookshelf-${VERSION}.apk"
+          CHECKSUM_NAME="${APK_NAME}.sha256"
+          test -s "release-files/$APK_NAME"
+          test -s "release-files/$CHECKSUM_NAME"
+          test -s release-files/notes.md
+          RELEASE_TAGS="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases?per_page=100" --jq '.[].tag_name')"
+          if grep -Fxq "$TAG" <<< "$RELEASE_TAGS"; then
+            echo "::error::A GitHub Release for tag $TAG already exists."
+            exit 1
+          fi
+          args=(release create "$TAG" "release-files/$APK_NAME" "release-files/$CHECKSUM_NAME" --draft --title "$TAG" --notes-file release-files/notes.md)
+          if [[ "$VERSION" =~ ^0\.[0-9]+\.[0-9]+$ ]]; then
+            args+=(--prerelease)
+          fi
+          gh "${args[@]}"
