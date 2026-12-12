@@ -5,24 +5,33 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/providers.dart';
 import '../../core/loan_error_messages.dart';
+import '../../core/technical_error_dialog.dart';
 import '../../core/strings.dart';
+import '../../core/work_error_messages.dart';
 import '../../domain/isbn.dart';
 import '../../domain/models/copy.dart';
 import '../../domain/models/edition.dart';
 import '../../domain/models/book_metadata.dart';
 import '../../domain/models/loan_rules.dart';
 import '../../domain/repositories/loan_errors.dart';
+import '../../domain/repositories/work_errors.dart';
 import '../../domain/models/work.dart';
 import '../../domain/price.dart';
 import '../loans/loan_date_picker_tile.dart';
 import '../loans/person_name_field.dart';
 
 class AddBookScreen extends ConsumerStatefulWidget {
-  const AddBookScreen({super.key, this.editWorkId, this.editionWorkId})
-    : assert(editWorkId == null || editionWorkId == null);
+  const AddBookScreen({
+    super.key,
+    this.editWorkId,
+    this.editionWorkId,
+    this.editEditionId,
+  }) : assert(editWorkId == null || editionWorkId == null),
+       assert(editEditionId == null || editionWorkId != null);
 
   final String? editWorkId;
   final String? editionWorkId;
+  final String? editEditionId;
 
   @override
   ConsumerState<AddBookScreen> createState() => _AddBookScreenState();
@@ -40,6 +49,7 @@ class _AddBookScreenState extends ConsumerState<AddBookScreen> {
   final _summaryController = TextEditingController();
   final _priceController = TextEditingController();
   final _purchasePlaceController = TextEditingController();
+  final _conditionController = TextEditingController();
   final _borrowedFromController = TextEditingController();
   final List<String> _authors = [];
   final List<String> _genres = [];
@@ -51,13 +61,17 @@ class _AddBookScreenState extends ConsumerState<AddBookScreen> {
   DateTime? _borrowDueOn;
   bool _loanDateErrorsVisible = false;
   Work? _workToEdit;
+  Edition? _editionToEdit;
   bool _isLoading = false;
   bool _includeCopy = false;
   bool _isSaving = false;
 
   bool get _isEditing => widget.editWorkId != null;
 
-  bool get _isAddingEdition => widget.editionWorkId != null;
+  bool get _isEditingEdition => widget.editEditionId != null;
+
+  bool get _isAddingEdition =>
+      widget.editionWorkId != null && !_isEditingEdition;
 
   @override
   void initState() {
@@ -65,6 +79,44 @@ class _AddBookScreenState extends ConsumerState<AddBookScreen> {
     if (_isEditing) {
       _isLoading = true;
       Future<void>.microtask(_loadWork);
+    } else if (_isEditingEdition) {
+      _isLoading = true;
+      Future<void>.microtask(_loadEdition);
+    }
+  }
+
+  Future<void> _loadEdition() async {
+    try {
+      final detail = await ref.read(
+        watchWorkProvider(widget.editionWorkId!).future,
+      );
+      if (!mounted) {
+        return;
+      }
+      final edition = detail?.editions
+          .map((item) => item.edition)
+          .where((item) => item.id == widget.editEditionId)
+          .firstOrNull;
+      if (edition == null) {
+        context.go('/library/${widget.editionWorkId}');
+        return;
+      }
+      _editionToEdit = edition;
+      _isbnController.text = edition.isbn ?? '';
+      _publisherController.text = edition.publisher ?? '';
+      _pageCountController.text = edition.pageCount?.toString() ?? '';
+      _languageController.text = edition.language ?? '';
+      setState(() => _isLoading = false);
+    } on Object catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() => _isLoading = false);
+      await showTechnicalErrorDialog(
+        context,
+        message: Strings.loadingFailed,
+        error: error,
+      );
     }
   }
 
@@ -109,6 +161,7 @@ class _AddBookScreenState extends ConsumerState<AddBookScreen> {
     _summaryController.dispose();
     _priceController.dispose();
     _purchasePlaceController.dispose();
+    _conditionController.dispose();
     _borrowedFromController.dispose();
     super.dispose();
   }
@@ -231,7 +284,10 @@ class _AddBookScreenState extends ConsumerState<AddBookScreen> {
       return;
     }
 
-    final includesCopy = !_isEditing && (!_isAddingEdition || _includeCopy);
+    final includesCopy =
+        !_isEditing &&
+        !_isEditingEdition &&
+        (!_isAddingEdition || _includeCopy);
     setState(() => _loanDateErrorsVisible = true);
     if (!_formKey.currentState!.validate()) {
       return;
@@ -250,7 +306,7 @@ class _AddBookScreenState extends ConsumerState<AddBookScreen> {
       final rawIsbn = _isbnController.text.trim();
       final isbn = rawIsbn.isEmpty ? null : normalizeIsbn(rawIsbn);
       final repository = ref.read(workRepositoryProvider);
-      if (isbn != null) {
+      if (isbn != null && !_isEditingEdition) {
         final existing = await repository.findEditionByIsbn(isbn);
         if (!mounted) {
           return;
@@ -294,7 +350,18 @@ class _AddBookScreenState extends ConsumerState<AddBookScreen> {
         }
       }
 
-      if (_isEditing) {
+      if (_isEditingEdition) {
+        await repository.updateEdition(
+          _editionToEdit!.id,
+          isbn: isbn,
+          publisher: _publisherController.text,
+          pageCount: int.tryParse(_pageCountController.text.trim()),
+          language: _languageController.text,
+        );
+        if (mounted) {
+          context.go('/library/${widget.editionWorkId}');
+        }
+      } else if (_isEditing) {
         await repository.updateWork(
           _workToEdit!.copyWith(
             title: _titleController.text,
@@ -334,15 +401,23 @@ class _AddBookScreenState extends ConsumerState<AddBookScreen> {
       }
     } on Object catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              error is LoanRepositoryException
-                  ? loanErrorMessage(error)
-                  : '${Strings.saveFailed} $error',
-            ),
-          ),
-        );
+        if (error is WorkRepositoryException) {
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(workErrorMessage(error))));
+        } else if (error is LoanRepositoryException) {
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(loanErrorMessage(error))));
+        } else if (_isEditingEdition) {
+          await showTechnicalErrorDialog(
+            context,
+            message: Strings.editionCopyOperationFailed,
+            error: error,
+          );
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('${Strings.saveFailed} $error')),
+          );
+        }
       }
     } finally {
       if (mounted) {
@@ -376,6 +451,7 @@ class _AddBookScreenState extends ConsumerState<AddBookScreen> {
       purchasePlace: _ownership == 'owned'
           ? _purchasePlaceController.text
           : null,
+      condition: _conditionController.text,
     );
   }
 
@@ -387,7 +463,10 @@ class _AddBookScreenState extends ConsumerState<AddBookScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final includesCopy = !_isEditing && (!_isAddingEdition || _includeCopy);
+    final includesCopy =
+        !_isEditing &&
+        !_isEditingEdition &&
+        (!_isAddingEdition || _includeCopy);
     final today = calendarDate(ref.watch(clockProvider)().toLocal());
     if (_isLoading) {
       return Scaffold(
@@ -400,6 +479,8 @@ class _AddBookScreenState extends ConsumerState<AddBookScreen> {
         title: Text(
           _isEditing
               ? Strings.editBook
+              : _isEditingEdition
+              ? Strings.editEditionTitle
               : _isAddingEdition
               ? Strings.addEditionTitle
               : Strings.addBookTitle,
@@ -423,7 +504,7 @@ class _AddBookScreenState extends ConsumerState<AddBookScreen> {
                       label: const Text(Strings.searchOnline),
                     ),
                   ),
-                if (!_isAddingEdition) ...[
+                if (!_isAddingEdition && !_isEditingEdition) ...[
                   TextFormField(
                     key: const ValueKey('book-title'),
                     controller: _titleController,
@@ -462,6 +543,7 @@ class _AddBookScreenState extends ConsumerState<AddBookScreen> {
                   const SizedBox(height: 16),
                   TextFormField(
                     controller: _publisherController,
+                    key: const ValueKey('edition-publisher'),
                     decoration: const InputDecoration(
                       labelText: Strings.publisher,
                     ),
@@ -469,6 +551,7 @@ class _AddBookScreenState extends ConsumerState<AddBookScreen> {
                   const SizedBox(height: 16),
                   TextFormField(
                     controller: _pageCountController,
+                    key: const ValueKey('edition-page-count'),
                     decoration: const InputDecoration(
                       labelText: Strings.pageCount,
                     ),
@@ -479,12 +562,13 @@ class _AddBookScreenState extends ConsumerState<AddBookScreen> {
                   const SizedBox(height: 16),
                   TextFormField(
                     controller: _languageController,
+                    key: const ValueKey('edition-language'),
                     decoration: const InputDecoration(
                       labelText: Strings.language,
                     ),
                   ),
                 ],
-                if (!_isAddingEdition) ...[
+                if (!_isAddingEdition && !_isEditingEdition) ...[
                   const SizedBox(height: 16),
                   TextFormField(
                     controller: _summaryController,
@@ -501,6 +585,16 @@ class _AddBookScreenState extends ConsumerState<AddBookScreen> {
                     onChanged: (value) => setState(() => _includeCopy = value),
                     title: const Text(Strings.addCopyWithEdition),
                   ),
+                if (includesCopy) ...[
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    key: const ValueKey('copy-condition'),
+                    controller: _conditionController,
+                    decoration: const InputDecoration(
+                      labelText: Strings.copyCondition,
+                    ),
+                  ),
+                ],
                 if (includesCopy) ...[
                   const SizedBox(height: 16),
                   DropdownButtonFormField<String>(
@@ -572,7 +666,15 @@ class _AddBookScreenState extends ConsumerState<AddBookScreen> {
                               ? Strings.choosePurchaseDate
                               : _dateLabel(_purchaseDate!),
                         ),
-                        trailing: const Icon(Icons.calendar_today),
+                        trailing: _purchaseDate == null
+                            ? const Icon(Icons.calendar_today)
+                            : IconButton(
+                                key: const ValueKey('clear-book-purchase-date'),
+                                tooltip: Strings.clearPurchaseDate,
+                                onPressed: () =>
+                                    setState(() => _purchaseDate = null),
+                                icon: const Icon(Icons.clear),
+                              ),
                         onTap: _selectPurchaseDate,
                       ),
                       Padding(
@@ -607,7 +709,9 @@ class _AddBookScreenState extends ConsumerState<AddBookScreen> {
                   child: _isSaving
                       ? const Text(Strings.loading)
                       : Text(
-                          _isEditing ? Strings.saveChanges : Strings.saveBook,
+                          _isEditing || _isEditingEdition
+                              ? Strings.saveChanges
+                              : Strings.saveBook,
                         ),
                 ),
               ],

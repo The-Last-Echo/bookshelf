@@ -34,6 +34,24 @@ abstract interface class WorkRepository {
     CopyDraft? copy,
   });
 
+  Future<Edition> updateEdition(
+    String editionId, {
+    required String? isbn,
+    required String? publisher,
+    required int? pageCount,
+    required String? language,
+  });
+
+  Future<Copy> updateCopy(String copyId, CopyDetailsDraft details);
+
+  Future<int> softDeleteEdition(String editionId);
+
+  Future<void> restoreEdition(String editionId);
+
+  Future<void> softDeleteCopy(String copyId);
+
+  Future<void> restoreCopy(String copyId);
+
   Future<Work> updateWork(
     Work work, {
     List<String>? authors,

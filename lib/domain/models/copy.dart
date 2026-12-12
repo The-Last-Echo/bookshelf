@@ -18,6 +18,20 @@ class CopyDraft {
   final String? condition;
 }
 
+class CopyDetailsDraft {
+  const CopyDetailsDraft({
+    this.purchaseDate,
+    this.purchasePriceCents,
+    this.purchasePlace,
+    this.condition,
+  });
+
+  final DateTime? purchaseDate;
+  final int? purchasePriceCents;
+  final String? purchasePlace;
+  final String? condition;
+}
+
 class BorrowDraft {
   const BorrowDraft({
     required this.personName,

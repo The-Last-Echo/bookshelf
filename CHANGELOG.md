@@ -27,6 +27,10 @@
   créer quand même une nouvelle œuvre.
 - Il est possible de prêter, rendre et emprunter des exemplaires ; les retards
   sont signalés et la bibliothèque peut être filtrée selon la possession.
+- Depuis la fiche d’un livre, les éditions et les exemplaires peuvent être
+  modifiés, supprimés doucement et restaurés ; les prêts en cours et la dernière
+  édition sont protégés. L’état d’un exemplaire peut être renseigné lors de
+  son ajout et modifié ensuite.
 
 ### Modifié
 

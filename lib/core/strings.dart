@@ -226,8 +226,10 @@ class Strings {
   static const purchase = 'Achat';
   static const choosePurchaseDate = 'Choisir une date';
   static const purchaseDate = 'Date d’achat';
+  static const clearPurchaseDate = 'Effacer la date d’achat';
   static const price = 'Prix';
   static const purchasePlace = 'Lieu d’achat';
+  static const copyCondition = 'État';
   static const invalidPrice = 'Saisissez un prix valide (ex. 12,50).';
   static const negativePrice = 'Le prix ne peut pas être négatif.';
   static const saveBook = 'Enregistrer';
@@ -242,6 +244,8 @@ class Strings {
   static const editBook = 'Modifier le livre';
   static const saveChanges = 'Enregistrer les modifications';
   static const addEditionTitle = 'Ajouter une édition';
+  static const editEditionTitle = 'Modifier une édition';
+  static const editCopyTitle = 'Modifier un exemplaire';
   static const addCopy = 'Ajouter un exemplaire';
   static const addEdition = 'Ajouter une autre édition';
   static const addCopyWithEdition = 'Ajouter aussi un exemplaire';
@@ -251,6 +255,35 @@ class Strings {
   static const deleteBook = 'Supprimer le livre';
   static const confirmDeleteBook = 'Voulez-vous vraiment supprimer ce livre ?';
   static const bookDeleted = 'Livre supprimé';
+  static const deleteEdition = 'Supprimer l’édition';
+  static String confirmDeleteEdition(int copyCount) =>
+      'Cette édition et ses $copyCount '
+      '${copyCount == 1 ? 'exemplaire' : 'exemplaires'} seront supprimés.';
+  static String editionDeleted(int copyCount) =>
+      'Édition supprimée avec $copyCount '
+      '${copyCount == 1 ? 'exemplaire' : 'exemplaires'}.';
+  static const editionRestored = 'Édition restaurée.';
+  static const deleteCopy = 'Supprimer l’exemplaire';
+  static const confirmDeleteCopy =
+      'Voulez-vous vraiment supprimer cet exemplaire ?';
+  static const copyDeleted = 'Exemplaire supprimé.';
+  static const copyRestored = 'Exemplaire restauré.';
+  static const lastEditionCannotBeDeleted =
+      'C’est la dernière édition active. Supprimez le livre à la place.';
+  static const copyHasActiveLoan =
+      'Cet exemplaire a un prêt ou un emprunt en cours. Rendez-le avant de le supprimer.';
+  static const editionHasActiveLoan =
+      'Un exemplaire de cette édition a un prêt ou un emprunt en cours. Rendez-le avant de supprimer l’édition.';
+  static const editionIsbnConflict =
+      'Cet ISBN est déjà utilisé par une autre édition active.';
+  static const copyParentEditionDeleted =
+      'Restaurez d’abord l’édition avant de restaurer cet exemplaire.';
+  static const editionParentWorkDeleted =
+      'Restaurez d’abord le livre avant de restaurer cette édition.';
+  static const workItemNotFound =
+      'Cette édition ou cet exemplaire est introuvable.';
+  static const editionCopyOperationFailed =
+      'Impossible d’effectuer cette opération.';
   static const edit = 'Modifier';
   static const noBookFound = 'Ce livre est introuvable.';
   static const detailLoadingFailed = 'Impossible de charger la fiche.';

@@ -97,6 +97,13 @@ class _BookshelfAppState extends State<BookshelfApp> {
                           editionWorkId: state.pathParameters['workId']!,
                         ),
                       ),
+                      GoRoute(
+                        path: 'editions/:editionId/edit',
+                        builder: (context, state) => AddBookScreen(
+                          editionWorkId: state.pathParameters['workId']!,
+                          editEditionId: state.pathParameters['editionId']!,
+                        ),
+                      ),
                     ],
                   ),
                 ],

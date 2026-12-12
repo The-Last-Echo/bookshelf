@@ -5,15 +5,19 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/providers.dart';
 import '../../core/loan_error_messages.dart';
 import '../../core/collection_error_messages.dart';
+import '../../core/technical_error_dialog.dart';
 import '../../core/strings.dart';
+import '../../core/work_error_messages.dart';
 import '../../domain/models/copy.dart';
 import '../../domain/models/collection.dart';
+import '../../domain/models/edition.dart';
 import '../../domain/models/loan.dart';
 import '../../domain/models/loan_rules.dart';
 import '../../domain/models/reading.dart';
 import '../../domain/models/work_detail.dart';
 import '../../domain/price.dart';
 import '../../domain/repositories/loan_errors.dart';
+import '../../domain/repositories/work_errors.dart';
 import '../loans/loan_date_picker_tile.dart';
 import '../loans/person_name_field.dart';
 import 'loan_widgets.dart';
@@ -112,6 +116,201 @@ class BookDetailScreen extends ConsumerWidget {
     }
   }
 
+  Future<void> _editCopy(BuildContext context, WidgetRef ref, Copy copy) async {
+    final draft = await showDialog<CopyDraft>(
+      context: context,
+      builder: (context) => _AddCopyDialog(existingCopy: copy),
+    );
+    if (draft == null || !context.mounted) {
+      return;
+    }
+    try {
+      await ref
+          .read(workRepositoryProvider)
+          .updateCopy(
+            copy.id,
+            CopyDetailsDraft(
+              purchaseDate: copy.ownership == 'owned'
+                  ? draft.purchaseDate
+                  : copy.purchaseDate,
+              purchasePriceCents: copy.ownership == 'owned'
+                  ? draft.purchasePriceCents
+                  : copy.purchasePriceCents,
+              purchasePlace: copy.ownership == 'owned'
+                  ? draft.purchasePlace
+                  : copy.purchasePlace,
+              condition: draft.condition,
+            ),
+          );
+    } on WorkRepositoryException catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(workErrorMessage(error))));
+      }
+    } on Object catch (error) {
+      if (context.mounted) {
+        await showTechnicalErrorDialog(
+          context,
+          message: Strings.editionCopyOperationFailed,
+          error: error,
+        );
+      }
+    }
+  }
+
+  Future<void> _deleteCopy(
+    BuildContext context,
+    WidgetRef ref,
+    Copy copy,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text(Strings.deleteCopy),
+        content: const Text(Strings.confirmDeleteCopy),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text(Strings.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text(Strings.remove),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) {
+      return;
+    }
+    final messenger = ScaffoldMessenger.of(context);
+    final repository = ref.read(workRepositoryProvider);
+    try {
+      await repository.softDeleteCopy(copy.id);
+      if (!context.mounted) {
+        return;
+      }
+      messenger.showSnackBar(
+        SnackBar(
+          content: const Text(Strings.copyDeleted),
+          duration: const Duration(seconds: 6),
+          persist: false,
+          action: SnackBarAction(
+            label: Strings.cancel,
+            onPressed: () async {
+              try {
+                await repository.restoreCopy(copy.id);
+                messenger.showSnackBar(
+                  const SnackBar(content: Text(Strings.copyRestored)),
+                );
+              } on WorkRepositoryException catch (error) {
+                messenger.showSnackBar(
+                  SnackBar(content: Text(workErrorMessage(error))),
+                );
+              } on Object catch (error) {
+                if (context.mounted) {
+                  await showTechnicalErrorDialog(
+                    context,
+                    message: Strings.editionCopyOperationFailed,
+                    error: error,
+                  );
+                }
+              }
+            },
+          ),
+        ),
+      );
+    } on WorkRepositoryException catch (error) {
+      messenger.showSnackBar(SnackBar(content: Text(workErrorMessage(error))));
+    } on Object catch (error) {
+      if (context.mounted) {
+        await showTechnicalErrorDialog(
+          context,
+          message: Strings.editionCopyOperationFailed,
+          error: error,
+        );
+      }
+    }
+  }
+
+  Future<void> _deleteEdition(
+    BuildContext context,
+    WidgetRef ref,
+    EditionDetail editionDetail,
+  ) async {
+    final copyCount = editionDetail.copies.length;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text(Strings.deleteEdition),
+        content: Text(Strings.confirmDeleteEdition(copyCount)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text(Strings.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text(Strings.remove),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) {
+      return;
+    }
+    final messenger = ScaffoldMessenger.of(context);
+    final repository = ref.read(workRepositoryProvider);
+    try {
+      final deletedCopies = await repository.softDeleteEdition(
+        editionDetail.edition.id,
+      );
+      if (!context.mounted) {
+        return;
+      }
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(Strings.editionDeleted(deletedCopies)),
+          duration: const Duration(seconds: 6),
+          persist: false,
+          action: SnackBarAction(
+            label: Strings.cancel,
+            onPressed: () async {
+              try {
+                await repository.restoreEdition(editionDetail.edition.id);
+                messenger.showSnackBar(
+                  const SnackBar(content: Text(Strings.editionRestored)),
+                );
+              } on WorkRepositoryException catch (error) {
+                messenger.showSnackBar(
+                  SnackBar(content: Text(workErrorMessage(error))),
+                );
+              } on Object catch (error) {
+                if (context.mounted) {
+                  await showTechnicalErrorDialog(
+                    context,
+                    message: Strings.editionCopyOperationFailed,
+                    error: error,
+                  );
+                }
+              }
+            },
+          ),
+        ),
+      );
+    } on WorkRepositoryException catch (error) {
+      messenger.showSnackBar(SnackBar(content: Text(workErrorMessage(error))));
+    } on Object catch (error) {
+      if (context.mounted) {
+        await showTechnicalErrorDialog(
+          context,
+          message: Strings.editionCopyOperationFailed,
+          error: error,
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final detail = ref.watch(watchWorkProvider(workId));
@@ -146,6 +345,13 @@ class BookDetailScreen extends ConsumerWidget {
             : _WorkDetailBody(
                 detail: value,
                 onAddCopy: (editionId) => _addCopy(context, ref, editionId),
+                onEditCopy: (copy) => _editCopy(context, ref, copy),
+                onDeleteCopy: (copy) => _deleteCopy(context, ref, copy),
+                onEditEdition: (edition) => context.push(
+                  '/library/$workId/editions/${edition.id}/edit',
+                ),
+                onDeleteEdition: (edition) =>
+                    _deleteEdition(context, ref, edition),
                 onAddEdition: () =>
                     context.push('/library/$workId/add-edition'),
               ),
@@ -215,11 +421,19 @@ class _WorkDetailBody extends ConsumerWidget {
   const _WorkDetailBody({
     required this.detail,
     required this.onAddCopy,
+    required this.onEditCopy,
+    required this.onDeleteCopy,
+    required this.onEditEdition,
+    required this.onDeleteEdition,
     required this.onAddEdition,
   });
 
   final WorkDetail detail;
   final ValueChanged<String> onAddCopy;
+  final ValueChanged<Copy> onEditCopy;
+  final ValueChanged<Copy> onDeleteCopy;
+  final ValueChanged<Edition> onEditEdition;
+  final ValueChanged<EditionDetail> onDeleteEdition;
   final VoidCallback onAddEdition;
 
   @override
@@ -265,6 +479,10 @@ class _WorkDetailBody extends ConsumerWidget {
             loans: loans,
             today: today,
             onAddCopy: () => onAddCopy(editionDetail.edition.id),
+            onEditCopy: onEditCopy,
+            onDeleteCopy: onDeleteCopy,
+            onEditEdition: () => onEditEdition(editionDetail.edition),
+            onDeleteEdition: () => onDeleteEdition(editionDetail),
           ),
         if (loansValue.hasError)
           Text(
@@ -502,12 +720,20 @@ class _EditionCard extends StatelessWidget {
     required this.loans,
     required this.today,
     required this.onAddCopy,
+    required this.onEditCopy,
+    required this.onDeleteCopy,
+    required this.onEditEdition,
+    required this.onDeleteEdition,
   });
 
   final EditionDetail detail;
   final List<Loan>? loans;
   final DateTime today;
   final VoidCallback onAddCopy;
+  final ValueChanged<Copy> onEditCopy;
+  final ValueChanged<Copy> onDeleteCopy;
+  final VoidCallback onEditEdition;
+  final VoidCallback onDeleteEdition;
 
   @override
   Widget build(BuildContext context) {
@@ -533,10 +759,37 @@ class _EditionCard extends StatelessWidget {
             const SizedBox(height: 12),
             Align(
               alignment: Alignment.centerRight,
-              child: TextButton.icon(
-                onPressed: onAddCopy,
-                icon: const Icon(Icons.add),
-                label: const Text(Strings.addCopy),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  TextButton.icon(
+                    onPressed: onAddCopy,
+                    icon: const Icon(Icons.add),
+                    label: const Text(Strings.addCopy),
+                  ),
+                  PopupMenuButton<_EditionCopyAction>(
+                    key: ValueKey('edition-actions-${edition.id}'),
+                    tooltip: Strings.edit,
+                    onSelected: (action) {
+                      switch (action) {
+                        case _EditionCopyAction.edit:
+                          onEditEdition();
+                        case _EditionCopyAction.delete:
+                          onDeleteEdition();
+                      }
+                    },
+                    itemBuilder: (context) => [
+                      const PopupMenuItem(
+                        value: _EditionCopyAction.edit,
+                        child: Text(Strings.edit),
+                      ),
+                      const PopupMenuItem(
+                        value: _EditionCopyAction.delete,
+                        child: Text(Strings.remove),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ),
             for (var index = 0; index < detail.copies.length; index++) ...[
@@ -546,6 +799,8 @@ class _EditionCard extends StatelessWidget {
                 copyNumber: index + 1,
                 loans: loans,
                 today: today,
+                onEditCopy: onEditCopy,
+                onDeleteCopy: onDeleteCopy,
               ),
             ],
           ],
@@ -578,7 +833,9 @@ String _dateLabel(DateTime date) {
 }
 
 class _AddCopyDialog extends ConsumerStatefulWidget {
-  const _AddCopyDialog();
+  const _AddCopyDialog({this.existingCopy});
+
+  final Copy? existingCopy;
 
   @override
   ConsumerState<_AddCopyDialog> createState() => _AddCopyDialogState();
@@ -588,17 +845,33 @@ class _AddCopyDialogState extends ConsumerState<_AddCopyDialog> {
   final _formKey = GlobalKey<FormState>();
   final _priceController = TextEditingController();
   final _placeController = TextEditingController();
+  final _conditionController = TextEditingController();
   final _personNameController = TextEditingController();
-  String _ownership = 'owned';
+  late String _ownership;
   DateTime? _purchaseDate;
   late DateTime _startedOn = calendarDate(ref.read(clockProvider)().toLocal());
   DateTime? _dueOn;
   bool _dateErrorsVisible = false;
 
   @override
+  void initState() {
+    super.initState();
+    final copy = widget.existingCopy;
+    _ownership = copy?.ownership ?? 'owned';
+    _purchaseDate = copy?.purchaseDate;
+    _placeController.text = copy?.purchasePlace ?? '';
+    _conditionController.text = copy?.condition ?? '';
+    if (copy?.purchasePriceCents case final cents?) {
+      _priceController.text =
+          '${cents ~/ 100},${(cents % 100).toString().padLeft(2, '0')}';
+    }
+  }
+
+  @override
   void dispose() {
     _priceController.dispose();
     _placeController.dispose();
+    _conditionController.dispose();
     _personNameController.dispose();
     super.dispose();
   }
@@ -666,7 +939,8 @@ class _AddCopyDialogState extends ConsumerState<_AddCopyDialog> {
     if (!_formKey.currentState!.validate()) {
       return;
     }
-    if (_ownership == 'borrowed' &&
+    if (widget.existingCopy == null &&
+        _ownership == 'borrowed' &&
         (_startedOn.isAfter(
               calendarDate(ref.read(clockProvider)().toLocal()),
             ) ||
@@ -678,7 +952,7 @@ class _AddCopyDialogState extends ConsumerState<_AddCopyDialog> {
       context,
       CopyDraft(
         ownership: _ownership,
-        borrowDraft: _ownership == 'borrowed'
+        borrowDraft: widget.existingCopy == null && _ownership == 'borrowed'
             ? BorrowDraft(
                 personName: _personNameController.text,
                 startedOn: _startedOn,
@@ -690,6 +964,7 @@ class _AddCopyDialogState extends ConsumerState<_AddCopyDialog> {
             ? parsePriceToCents(price)
             : null,
         purchasePlace: _ownership == 'owned' ? _placeController.text : null,
+        condition: _conditionController.text,
       ),
     );
   }
@@ -699,32 +974,35 @@ class _AddCopyDialogState extends ConsumerState<_AddCopyDialog> {
     final today = calendarDate(ref.watch(clockProvider)().toLocal());
     return AlertDialog(
       key: const ValueKey('add-copy-dialog'),
-      title: const Text(Strings.addCopy),
+      title: Text(
+        widget.existingCopy == null ? Strings.addCopy : Strings.editCopyTitle,
+      ),
       content: Form(
         key: _formKey,
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              DropdownButtonFormField<String>(
-                key: const ValueKey('copy-origin'),
-                initialValue: _ownership,
-                decoration: const InputDecoration(
-                  labelText: Strings.copyOrigin,
+              if (widget.existingCopy == null)
+                DropdownButtonFormField<String>(
+                  key: const ValueKey('copy-origin'),
+                  initialValue: _ownership,
+                  decoration: const InputDecoration(
+                    labelText: Strings.copyOrigin,
+                  ),
+                  items: const [
+                    DropdownMenuItem(
+                      value: 'owned',
+                      child: Text(Strings.ownedOrigin),
+                    ),
+                    DropdownMenuItem(
+                      value: 'borrowed',
+                      child: Text(Strings.borrowedOrigin),
+                    ),
+                  ],
+                  onChanged: (value) => setState(() => _ownership = value!),
                 ),
-                items: const [
-                  DropdownMenuItem(
-                    value: 'owned',
-                    child: Text(Strings.ownedOrigin),
-                  ),
-                  DropdownMenuItem(
-                    value: 'borrowed',
-                    child: Text(Strings.borrowedOrigin),
-                  ),
-                ],
-                onChanged: (value) => setState(() => _ownership = value!),
-              ),
-              if (_ownership == 'borrowed') ...[
+              if (widget.existingCopy == null && _ownership == 'borrowed') ...[
                 PersonNameField(
                   fieldKey: const ValueKey('borrow-person-name'),
                   label: Strings.borrowedFromLabel,
@@ -759,6 +1037,13 @@ class _AddCopyDialogState extends ConsumerState<_AddCopyDialog> {
                       : null,
                 ),
               ],
+              TextFormField(
+                key: const ValueKey('copy-condition'),
+                controller: _conditionController,
+                decoration: const InputDecoration(
+                  labelText: Strings.copyCondition,
+                ),
+              ),
               if (_ownership == 'owned') ...[
                 ListTile(
                   contentPadding: EdgeInsets.zero,
@@ -768,6 +1053,14 @@ class _AddCopyDialogState extends ConsumerState<_AddCopyDialog> {
                         ? Strings.choosePurchaseDate
                         : _dateLabel(_purchaseDate!),
                   ),
+                  trailing: _purchaseDate == null
+                      ? null
+                      : IconButton(
+                          key: const ValueKey('clear-copy-purchase-date'),
+                          tooltip: Strings.clearPurchaseDate,
+                          onPressed: () => setState(() => _purchaseDate = null),
+                          icon: const Icon(Icons.clear),
+                        ),
                   onTap: _selectDate,
                 ),
                 TextFormField(
@@ -799,9 +1092,15 @@ class _AddCopyDialogState extends ConsumerState<_AddCopyDialog> {
         FilledButton(
           key: const ValueKey('copy-dialog-save'),
           onPressed: _save,
-          child: const Text(Strings.saveBook),
+          child: Text(
+            widget.existingCopy == null
+                ? Strings.saveBook
+                : Strings.saveChanges,
+          ),
         ),
       ],
     );
   }
 }
+
+enum _EditionCopyAction { edit, delete }

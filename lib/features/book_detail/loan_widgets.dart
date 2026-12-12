@@ -18,6 +18,8 @@ class LoanCopyDetails extends ConsumerWidget {
     required this.copyNumber,
     required this.loans,
     required this.today,
+    required this.onEditCopy,
+    required this.onDeleteCopy,
     super.key,
   });
 
@@ -25,6 +27,8 @@ class LoanCopyDetails extends ConsumerWidget {
   final int copyNumber;
   final List<Loan>? loans;
   final DateTime today;
+  final ValueChanged<Copy> onEditCopy;
+  final ValueChanged<Copy> onDeleteCopy;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -89,6 +93,12 @@ class LoanCopyDetails extends ConsumerWidget {
                 when place.trim().isNotEmpty)
               _CopyMetadata(label: Strings.purchasePlace, value: place.trim()),
           ],
+          if (copy.condition case final condition?
+              when condition.trim().isNotEmpty)
+            _CopyMetadata(
+              label: Strings.copyCondition,
+              value: condition.trim(),
+            ),
         ],
       ),
     );
@@ -101,55 +111,82 @@ class LoanCopyDetails extends ConsumerWidget {
   ) {
     return Wrap(
       spacing: 8,
-      children: switch (holding.status) {
-        CopyHoldingStatus.possede => [
-          TextButton(
-            key: ValueKey('lend-copy-${copy.id}'),
-            onPressed: () async {
-              final saved = await showDialog<bool>(
+      children: [
+        PopupMenuButton<_CopyAction>(
+          key: ValueKey('copy-actions-${copy.id}'),
+          tooltip: Strings.edit,
+          onSelected: (action) {
+            switch (action) {
+              case _CopyAction.edit:
+                onEditCopy(copy);
+              case _CopyAction.delete:
+                onDeleteCopy(copy);
+            }
+          },
+          itemBuilder: (context) => [
+            const PopupMenuItem(
+              value: _CopyAction.edit,
+              child: Text(Strings.edit),
+            ),
+            const PopupMenuItem(
+              value: _CopyAction.delete,
+              child: Text(Strings.remove),
+            ),
+          ],
+        ),
+        ...switch (holding.status) {
+          CopyHoldingStatus.possede => [
+            TextButton(
+              key: ValueKey('lend-copy-${copy.id}'),
+              onPressed: () async {
+                final saved = await showDialog<bool>(
+                  context: context,
+                  builder: (context) => LendCopyDialog(copyId: copy.id),
+                );
+                if (saved == true) {
+                  ref.invalidate(previousPersonNamesProvider);
+                }
+              },
+              child: const Text(Strings.lendCopy),
+            ),
+          ],
+          CopyHoldingStatus.pretee => [
+            TextButton(
+              key: ValueKey('return-loan-${holding.loan!.id}'),
+              onPressed: () => showDialog<bool>(
                 context: context,
-                builder: (context) => LendCopyDialog(copyId: copy.id),
-              );
-              if (saved == true) {
-                ref.invalidate(previousPersonNamesProvider);
-              }
-            },
-            child: const Text(Strings.lendCopy),
-          ),
-        ],
-        CopyHoldingStatus.pretee => [
-          TextButton(
-            key: ValueKey('return-loan-${holding.loan!.id}'),
-            onPressed: () => showDialog<bool>(
-              context: context,
-              builder: (context) => ReturnLoanDialog(loan: holding.loan!),
+                builder: (context) => ReturnLoanDialog(loan: holding.loan!),
+              ),
+              child: const Text(Strings.markLoanReturned),
             ),
-            child: const Text(Strings.markLoanReturned),
-          ),
-          TextButton(
-            key: ValueKey('edit-due-date-${holding.loan!.id}'),
-            onPressed: () => showDialog<bool>(
-              context: context,
-              builder: (context) => EditLoanDueDateDialog(loan: holding.loan!),
+            TextButton(
+              key: ValueKey('edit-due-date-${holding.loan!.id}'),
+              onPressed: () => showDialog<bool>(
+                context: context,
+                builder: (context) =>
+                    EditLoanDueDateDialog(loan: holding.loan!),
+              ),
+              child: const Text(Strings.editLoanDueDate),
             ),
-            child: const Text(Strings.editLoanDueDate),
-          ),
-        ],
-        CopyHoldingStatus.empruntee => [
-          TextButton(
-            key: ValueKey('return-loan-${holding.loan!.id}'),
-            onPressed: () => showDialog<bool>(
-              context: context,
-              builder: (context) => ReturnLoanDialog(loan: holding.loan!),
+          ],
+          CopyHoldingStatus.empruntee => [
+            TextButton(
+              key: ValueKey('return-loan-${holding.loan!.id}'),
+              onPressed: () => showDialog<bool>(
+                context: context,
+                builder: (context) => ReturnLoanDialog(loan: holding.loan!),
+              ),
+              child: const Text(Strings.returnBorrowedCopy),
             ),
-            child: const Text(Strings.returnBorrowedCopy),
-          ),
-        ],
-        CopyHoldingStatus.rendue => const [],
-      },
+          ],
+          CopyHoldingStatus.rendue => const [],
+        },
+      ],
     );
   }
 }
+
+enum _CopyAction { edit, delete }
 
 class LoanHistorySection extends ConsumerWidget {
   const LoanHistorySection({

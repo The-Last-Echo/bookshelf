@@ -565,6 +565,277 @@ class DriftWorkRepository implements WorkRepository {
   }
 
   @override
+  Future<Edition> updateEdition(
+    String editionId, {
+    required String? isbn,
+    required String? publisher,
+    required int? pageCount,
+    required String? language,
+  }) async {
+    final normalizedIsbn = _normalizeOptionalIsbn(isbn);
+    final storedPublisher = _optionalText(publisher);
+    final storedLanguage = _optionalText(language);
+    return _database.transaction(() async {
+      final edition =
+          await (_database.select(_database.editions)..where(
+                (row) => row.id.equals(editionId) & row.deletedAt.isNull(),
+              ))
+              .getSingleOrNull();
+      if (edition == null) {
+        throw EditionNotFoundException(editionId);
+      }
+      final work =
+          await (_database.select(_database.works)..where(
+                (row) => row.id.equals(edition.workId) & row.deletedAt.isNull(),
+              ))
+              .getSingleOrNull();
+      if (work == null) {
+        throw EditionParentWorkDeletedException(edition.workId);
+      }
+      await _ensureIsbnAvailable(normalizedIsbn, excludingEditionId: editionId);
+
+      final now = _now();
+      await (_database.update(
+        _database.editions,
+      )..where((row) => row.id.equals(editionId))).write(
+        EditionsCompanion(
+          isbn: Value(normalizedIsbn),
+          publisher: Value(storedPublisher),
+          pageCount: Value(pageCount == 0 ? null : pageCount),
+          language: Value(storedLanguage),
+          updatedAt: Value(now),
+        ),
+      );
+      return _mapEdition(
+        (await (_database.select(
+          _database.editions,
+        )..where((row) => row.id.equals(editionId))).getSingle()),
+      );
+    });
+  }
+
+  @override
+  Future<Copy> updateCopy(String copyId, CopyDetailsDraft details) async {
+    final storedPurchasePlace = _optionalText(details.purchasePlace);
+    return _database.transaction(() async {
+      final copy =
+          await (_database.select(
+                _database.copies,
+              )..where((row) => row.id.equals(copyId) & row.deletedAt.isNull()))
+              .getSingleOrNull();
+      if (copy == null) {
+        throw WorkCopyNotFoundException(copyId);
+      }
+      final edition =
+          await (_database.select(_database.editions)..where(
+                (row) => row.id.equals(copy.editionId) & row.deletedAt.isNull(),
+              ))
+              .getSingleOrNull();
+      if (edition == null) {
+        throw CopyParentEditionDeletedException(copy.editionId);
+      }
+      final work =
+          await (_database.select(_database.works)..where(
+                (row) => row.id.equals(edition.workId) & row.deletedAt.isNull(),
+              ))
+              .getSingleOrNull();
+      if (work == null) {
+        throw EditionParentWorkDeletedException(edition.workId);
+      }
+
+      final now = _now();
+      await (_database.update(
+        _database.copies,
+      )..where((row) => row.id.equals(copyId))).write(
+        CopiesCompanion(
+          purchaseDate: Value(_calendarDate(details.purchaseDate)),
+          purchasePriceCents: Value(details.purchasePriceCents),
+          purchasePlace: Value(storedPurchasePlace),
+          condition: Value(_optionalText(details.condition)),
+          updatedAt: Value(now),
+        ),
+      );
+      return _mapCopy(
+        (await (_database.select(
+          _database.copies,
+        )..where((row) => row.id.equals(copyId))).getSingle()),
+      );
+    });
+  }
+
+  @override
+  Future<int> softDeleteEdition(String editionId) async {
+    return _database.transaction(() async {
+      final edition =
+          await (_database.select(_database.editions)..where(
+                (row) => row.id.equals(editionId) & row.deletedAt.isNull(),
+              ))
+              .getSingleOrNull();
+      if (edition == null) {
+        throw EditionNotFoundException(editionId);
+      }
+      final work =
+          await (_database.select(_database.works)..where(
+                (row) => row.id.equals(edition.workId) & row.deletedAt.isNull(),
+              ))
+              .getSingleOrNull();
+      if (work == null) {
+        throw EditionParentWorkDeletedException(edition.workId);
+      }
+      final copies = await (_database.select(
+        _database.copies,
+      )..where((row) => row.editionId.equals(editionId))).get();
+      if (await _hasActiveLoanForCopies(copies.map((copy) => copy.id))) {
+        throw EditionHasActiveLoanException(editionId);
+      }
+
+      final activeEditions =
+          await (_database.select(_database.editions)..where(
+                (row) =>
+                    row.workId.equals(edition.workId) & row.deletedAt.isNull(),
+              ))
+              .get();
+      if (activeEditions.length == 1) {
+        throw LastEditionCannotBeDeletedException(edition.workId);
+      }
+
+      final now = _now();
+      final deletedAt = await _editionDeletionTimestamp(editionId, now);
+      await (_database.update(
+        _database.editions,
+      )..where((row) => row.id.equals(editionId))).write(
+        EditionsCompanion(deletedAt: Value(deletedAt), updatedAt: Value(now)),
+      );
+      final deletedCopies =
+          await (_database.update(_database.copies)..where(
+                (row) =>
+                    row.editionId.equals(editionId) & row.deletedAt.isNull(),
+              ))
+              .write(
+                CopiesCompanion(
+                  deletedAt: Value(deletedAt),
+                  updatedAt: Value(now),
+                ),
+              );
+      return deletedCopies;
+    });
+  }
+
+  @override
+  Future<void> restoreEdition(String editionId) async {
+    await _database.transaction(() async {
+      final edition =
+          await (_database.select(_database.editions)..where(
+                (row) => row.id.equals(editionId) & row.deletedAt.isNotNull(),
+              ))
+              .getSingleOrNull();
+      if (edition == null) {
+        throw EditionNotFoundException(editionId);
+      }
+      final work =
+          await (_database.select(_database.works)..where(
+                (row) => row.id.equals(edition.workId) & row.deletedAt.isNull(),
+              ))
+              .getSingleOrNull();
+      if (work == null) {
+        throw EditionParentWorkDeletedException(edition.workId);
+      }
+      await _ensureIsbnAvailable(edition.isbn, excludingEditionId: editionId);
+
+      final now = _now();
+      final deletedAt = edition.deletedAt!;
+      await (_database.update(_database.editions)..where(
+            (row) => row.id.equals(editionId) & row.deletedAt.isNotNull(),
+          ))
+          .write(
+            EditionsCompanion(
+              deletedAt: const Value(null),
+              updatedAt: Value(now),
+            ),
+          );
+      await (_database.update(_database.copies)..where(
+            (row) =>
+                row.editionId.equals(editionId) &
+                row.deletedAt.equals(deletedAt),
+          ))
+          .write(
+            CopiesCompanion(
+              deletedAt: const Value(null),
+              updatedAt: Value(now),
+            ),
+          );
+    });
+  }
+
+  @override
+  Future<void> softDeleteCopy(String copyId) async {
+    await _database.transaction(() async {
+      final copy =
+          await (_database.select(
+                _database.copies,
+              )..where((row) => row.id.equals(copyId) & row.deletedAt.isNull()))
+              .getSingleOrNull();
+      if (copy == null) {
+        throw WorkCopyNotFoundException(copyId);
+      }
+      if (await _hasActiveLoanForCopies([copyId])) {
+        throw CopyHasActiveLoanException(copyId);
+      }
+      final edition =
+          await (_database.select(_database.editions)..where(
+                (row) => row.id.equals(copy.editionId) & row.deletedAt.isNull(),
+              ))
+              .getSingleOrNull();
+      if (edition == null) {
+        throw CopyParentEditionDeletedException(copy.editionId);
+      }
+      final now = _now();
+      await (_database.update(_database.copies)
+            ..where((row) => row.id.equals(copyId)))
+          .write(CopiesCompanion(deletedAt: Value(now), updatedAt: Value(now)));
+    });
+  }
+
+  @override
+  Future<void> restoreCopy(String copyId) async {
+    await _database.transaction(() async {
+      final copy =
+          await (_database.select(_database.copies)..where(
+                (row) => row.id.equals(copyId) & row.deletedAt.isNotNull(),
+              ))
+              .getSingleOrNull();
+      if (copy == null) {
+        throw WorkCopyNotFoundException(copyId);
+      }
+      final edition =
+          await (_database.select(_database.editions)..where(
+                (row) => row.id.equals(copy.editionId) & row.deletedAt.isNull(),
+              ))
+              .getSingleOrNull();
+      if (edition == null) {
+        throw CopyParentEditionDeletedException(copy.editionId);
+      }
+      final work =
+          await (_database.select(_database.works)..where(
+                (row) => row.id.equals(edition.workId) & row.deletedAt.isNull(),
+              ))
+              .getSingleOrNull();
+      if (work == null) {
+        throw EditionParentWorkDeletedException(edition.workId);
+      }
+      final now = _now();
+      await (_database.update(_database.copies)
+            ..where((row) => row.id.equals(copyId) & row.deletedAt.isNotNull()))
+          .write(
+            CopiesCompanion(
+              deletedAt: const Value(null),
+              updatedAt: Value(now),
+            ),
+          );
+    });
+  }
+
+  @override
   Future<Work> updateWork(
     Work work, {
     List<String>? authors,
@@ -777,6 +1048,78 @@ class DriftWorkRepository implements WorkRepository {
           );
     }
     return row;
+  }
+
+  Future<void> _ensureIsbnAvailable(
+    String? isbn, {
+    required String excludingEditionId,
+  }) async {
+    if (isbn == null) {
+      return;
+    }
+    final matchingEditions =
+        await (_database.select(_database.editions)..where(
+              (row) =>
+                  row.isbn.equals(isbn) &
+                  row.id.equals(excludingEditionId).not() &
+                  row.deletedAt.isNull(),
+            ))
+            .get();
+    for (final edition in matchingEditions) {
+      final work =
+          await (_database.select(_database.works)..where(
+                (row) => row.id.equals(edition.workId) & row.deletedAt.isNull(),
+              ))
+              .getSingleOrNull();
+      if (work != null) {
+        throw EditionIsbnConflictException(isbn);
+      }
+    }
+  }
+
+  Future<bool> _hasActiveLoanForCopies(Iterable<String> copyIds) async {
+    final ids = copyIds.toList();
+    if (ids.isEmpty) {
+      return false;
+    }
+    final activeLoans =
+        await (_database.select(_database.loans)..where(
+              (loan) =>
+                  loan.copyId.isIn(ids) &
+                  loan.returnedDate.isNull() &
+                  loan.deletedAt.isNull(),
+            ))
+            .get();
+    return activeLoans.isNotEmpty;
+  }
+
+  Future<DateTime> _editionDeletionTimestamp(
+    String editionId,
+    DateTime now,
+  ) async {
+    final deletedCopyRows =
+        await (_database.select(_database.copies)..where(
+              (copy) =>
+                  copy.editionId.equals(editionId) & copy.deletedAt.isNotNull(),
+            ))
+            .get();
+    final previousDeletionSeconds = deletedCopyRows
+        .map((copy) => copy.deletedAt!.millisecondsSinceEpoch ~/ 1000)
+        .toSet();
+    var candidate = DateTime.utc(
+      now.year,
+      now.month,
+      now.day,
+      now.hour,
+      now.minute,
+      now.second,
+    );
+    while (previousDeletionSeconds.contains(
+      candidate.millisecondsSinceEpoch ~/ 1000,
+    )) {
+      candidate = candidate.add(const Duration(seconds: 1));
+    }
+    return candidate;
   }
 
   ValidatedLoanDates? _validateCopyDraft(CopyDraft copy) {
