@@ -78,6 +78,10 @@ class Strings {
   static const backupRestoreSuccessNetworkDisabled =
       'Bibliothèque restaurée. La recherche en ligne a été désactivée pour protéger ta vie privée.';
   static const onlineSourcesTitle = 'Sources en ligne';
+  static const appearanceTitle = 'Apparence';
+  static const appearanceSystem = 'Système';
+  static const appearanceLight = 'Clair';
+  static const appearanceDark = 'Sombre';
   static const onlineSourcesDisabled = 'Désactivé';
   static const onlineSourcesEnabled = 'Activé';
   static const onlineLookupEnabled = 'Activer la recherche en ligne';

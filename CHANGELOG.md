@@ -4,6 +4,8 @@
 
 ### Ajouté
 
+- Des thèmes clair et sombre permettent de choisir l’apparence de l’application
+  dans les réglages.
 - Un écran de statistiques locales présente les lectures, les notes, les pages,
   les genres et les prêts.
 - La recherche en ligne permet de trouver un livre, d’en prévisualiser les
@@ -36,6 +38,8 @@
 
 ### Modifié
 
+- La nouvelle icône et la palette vert forêt donnent à l’application une
+  identité visuelle plus naturelle.
 - La base de données est mise à niveau vers la version 4 pour enregistrer les
   favoris des livres.
 - La base de données est mise à niveau pour prendre en charge les dates de

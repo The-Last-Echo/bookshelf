@@ -1,10 +1,15 @@
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../domain/models/appearance.dart';
+import '../../domain/repositories/appearance_settings_repository.dart';
 import '../../domain/repositories/settings_repository.dart';
 import '../database/app_database.dart';
 
-class DriftSettingsRepository implements SettingsRepository {
+const _appearanceKey = 'appearance';
+
+class DriftSettingsRepository
+    implements SettingsRepository, AppearanceSettingsRepository {
   DriftSettingsRepository(
     this._database, {
     DateTime Function()? clock,
@@ -34,7 +39,27 @@ class DriftSettingsRepository implements SettingsRepository {
 
   @override
   Future<void> setBool(String key, bool value) async {
-    final stored = value.toString();
+    await _setValue(key, value.toString());
+  }
+
+  @override
+  Stream<Appearance> watchAppearance() =>
+      _database.select(_database.appSettings).watch().map((rows) {
+        String? value;
+        for (final row in rows) {
+          if (row.key == _appearanceKey) {
+            value = row.value;
+            break;
+          }
+        }
+        return Appearance.fromStorageValue(value);
+      });
+
+  @override
+  Future<void> setAppearance(Appearance appearance) =>
+      _setValue(_appearanceKey, appearance.storageValue);
+
+  Future<void> _setValue(String key, String stored) async {
     await _database.transaction(() async {
       final existing = await (_database.select(
         _database.appSettings,

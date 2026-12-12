@@ -23,6 +23,8 @@ import '../domain/repositories/collection_repository.dart';
 import '../domain/repositories/reading_repository.dart';
 import '../domain/repositories/statistics_repository.dart';
 import '../domain/models/library_statistics.dart';
+import '../domain/models/appearance.dart';
+import '../domain/repositories/appearance_settings_repository.dart';
 import '../domain/repositories/work_repository.dart';
 import '../domain/repositories/settings_repository.dart';
 import '../domain/models/online_access_policy.dart';
@@ -49,6 +51,19 @@ final settingsRepositoryProvider = Provider<SettingsRepository>(
 
 final settingsProvider = StreamProvider<Map<String, bool>>(
   (ref) => ref.watch(settingsRepositoryProvider).watchSettings(),
+);
+
+final appearanceSettingsRepositoryProvider =
+    Provider<AppearanceSettingsRepository>(
+      (ref) => DriftSettingsRepository(
+        ref.watch(appDatabaseProvider),
+        clock: ref.watch(clockProvider),
+      ),
+    );
+
+final appearanceProvider = StreamProvider<Appearance>(
+  (ref) =>
+      ref.watch(appearanceSettingsRepositoryProvider).watchAppearance(),
 );
 
 final onlineAccessPolicyProvider = Provider<OnlineAccessPolicy>((ref) {

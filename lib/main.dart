@@ -3,6 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
 import 'core/strings.dart';
+import 'core/providers.dart';
+import 'core/theme/app_theme.dart';
+import 'domain/models/appearance.dart';
 import 'features/add_book/add_book_screen.dart';
 import 'features/add_book/online_book_search_screen.dart';
 import 'features/book_detail/book_detail_screen.dart';
@@ -17,14 +20,14 @@ void main() {
   runApp(const ProviderScope(child: BookshelfApp()));
 }
 
-class BookshelfApp extends StatefulWidget {
+class BookshelfApp extends ConsumerStatefulWidget {
   const BookshelfApp({super.key});
 
   @override
-  State<BookshelfApp> createState() => _BookshelfAppState();
+  ConsumerState<BookshelfApp> createState() => _BookshelfAppState();
 }
 
-class _BookshelfAppState extends State<BookshelfApp> {
+class _BookshelfAppState extends ConsumerState<BookshelfApp> {
   late final GoRouter _router = GoRouter(
     initialLocation: '/library',
     routes: [
@@ -142,26 +145,29 @@ class _BookshelfAppState extends State<BookshelfApp> {
 
   @override
   Widget build(BuildContext context) {
+    final appearance = ref.watch(appearanceProvider);
+    return appearance.when(
+      data: _buildApplication,
+      loading: () => const ColoredBox(color: Color(0xFF777777)),
+      error: (error, stackTrace) => MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: Text('Impossible de charger les réglages : $error'),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildApplication(Appearance appearance) {
     return MaterialApp.router(
       title: Strings.appTitle,
       locale: const Locale('fr'),
       supportedLocales: const [Locale('fr')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: Colors.brown,
-          brightness: Brightness.light,
-        ),
-        useMaterial3: true,
-      ),
-      darkTheme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: Colors.brown,
-          brightness: Brightness.dark,
-        ),
-        useMaterial3: true,
-      ),
-      themeMode: ThemeMode.system,
+      theme: lightAppTheme,
+      darkTheme: darkAppTheme,
+      themeMode: themeModeForAppearance(appearance),
       routerConfig: _router,
     );
   }
