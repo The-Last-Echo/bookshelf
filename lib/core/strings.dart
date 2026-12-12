@@ -91,6 +91,43 @@ class Strings {
   static const openLibraryDescription = 'Recherche des informations de livres.';
   static const bnf = 'BnF';
   static const bnfDescription = 'Recherche dans le catalogue de la BnF.';
+  static const searchOnline = 'Rechercher en ligne';
+  static const onlineQueryLabel = 'Titre, auteur ou ISBN';
+  static const onlineSearchButton = 'Rechercher';
+  static const onlineQueryRequired =
+      'Saisissez un titre, un auteur ou un ISBN.';
+  static const onlineInvalidIsbn =
+      'Cet ISBN est invalide. Vérifiez les chiffres saisis.';
+  static const onlineConsentTitle = 'Autoriser la recherche en ligne ?';
+  static const onlineConsentExplanation =
+      'Le texte ou l’ISBN saisi sera envoyé à la BnF et à Open Library. '
+      'Votre adresse IP sera visible par ces services. Aucun compte n’est '
+      'utilisé. Rien n’est enregistré dans votre bibliothèque sans validation '
+      'du formulaire d’ajout.';
+  static const onlineAllow = 'Autoriser';
+  static const onlineRefuse = 'Refuser';
+  static const onlineConfigureSources = 'Régler les sources en ligne';
+  static const onlineNoSourceEnabled =
+      'Aucune source de recherche n’est activée.';
+  static String onlinePartialFailures(List<String> sources) =>
+      'Résultats partiels : '
+      '${sources.map((source) => '$source indisponible').join(', ')}.';
+  static const onlineNoResults = 'Aucun livre trouvé en ligne.';
+  static const onlineErrorNetwork =
+      'Connexion au service impossible. Vérifiez votre accès à Internet.';
+  static const onlineErrorTimeout =
+      'Le service n’a pas répondu à temps. Réessayez plus tard.';
+  static const onlineErrorDisabled =
+      'La recherche en ligne ou cette source est désactivée.';
+  static const onlineErrorOther =
+      'Une erreur empêche la recherche auprès de cette source.';
+  static const onlineIsbn13 = 'ISBN-13';
+  static const onlineSubjects = 'Sujets';
+  static const onlineOtherIsbns = 'Autres ISBN';
+  static const onlineSourceRecordId = 'Identifiant de la notice';
+  static const onlineBnfAttribution = 'Source : BnF (Licence Ouverte)';
+  static const onlineOpenLibraryAttribution = 'Source : Open Library';
+  static const onlineUseMetadata = 'Utiliser ces informations';
   static const backupNewerVersion =
       'Ce fichier a été créé par une version plus récente de l’application.';
   static const backupInvalidFile =

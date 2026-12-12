@@ -9,6 +9,7 @@ import '../../core/strings.dart';
 import '../../domain/isbn.dart';
 import '../../domain/models/copy.dart';
 import '../../domain/models/edition.dart';
+import '../../domain/models/book_metadata.dart';
 import '../../domain/models/loan_rules.dart';
 import '../../domain/repositories/loan_errors.dart';
 import '../../domain/models/work.dart';
@@ -120,6 +121,25 @@ class _AddBookScreenState extends ConsumerState<AddBookScreen> {
     setState(() {
       names.add(name);
       controller.clear();
+    });
+  }
+
+  Future<void> _searchOnline() async {
+    final metadata = await context.push<BookMetadata>(
+      '/library/add/online-search',
+    );
+    if (metadata == null || !mounted) return;
+    setState(() {
+      _titleController.text = metadata.title;
+      _authors
+        ..clear()
+        ..addAll(metadata.authors);
+      _isbnController.text =
+          metadata.isbn13 ?? metadata.isbns.firstOrNull ?? '';
+      _publisherController.text = metadata.publisher ?? '';
+      _pageCountController.text = metadata.pageCount?.toString() ?? '';
+      _languageController.text = metadata.language ?? '';
+      _summaryController.text = metadata.description ?? '';
     });
   }
 
@@ -393,6 +413,16 @@ class _AddBookScreenState extends ConsumerState<AddBookScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (!_isEditing && !_isAddingEdition)
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton.icon(
+                      key: const ValueKey('search-online-book'),
+                      onPressed: _searchOnline,
+                      icon: const Icon(Icons.search),
+                      label: const Text(Strings.searchOnline),
+                    ),
+                  ),
                 if (!_isAddingEdition) ...[
                   TextFormField(
                     key: const ValueKey('book-title'),

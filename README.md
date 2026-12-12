@@ -14,12 +14,12 @@ Hors ligne · Sans compte · Sans publicité · Sans collecte de données · GPL
 ## Fonctionnalités
 
 - Bibliothèque locale et recherche.
-- Ajout manuel avec validation d'ISBN.
+- Ajout manuel avec validation d'ISBN et recherche de livres en ligne.
 - Fiche d'un livre, modification et suppression annulable.
 - Gestion de plusieurs exemplaires et éditions par livre.
 - Suivi de lecture, prêts et emprunts, collections et favoris.
 - Filtres de bibliothèque et sauvegarde, vérification et restauration.
-- Pas encore disponibles : scan, recherche en ligne, statistiques et rappels.
+- Pas encore disponibles : scan, statistiques et rappels.
 
 ## Lancer le projet
 
