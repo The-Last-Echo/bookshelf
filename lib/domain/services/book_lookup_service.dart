@@ -35,12 +35,13 @@ class BookLookupService {
           'isbn:$normalized',
           () => source.lookupByIsbn(normalized),
         );
-        if (found.isNotEmpty) {
-          if (identical(source, preferred)) {
-            primaryBook = found.first;
-            continue;
-          }
-          secondaryBook = found.first;
+        final matching = found
+            .where((candidate) => candidate.hasIsbn13(normalized))
+            .firstOrNull;
+        if (identical(source, preferred)) {
+          primaryBook = matching;
+        } else {
+          secondaryBook = matching;
         }
       } on MetadataLookupError catch (error) {
         failures[source.sourceId] = error;
@@ -50,14 +51,10 @@ class BookLookupService {
         );
       }
     }
-    if (primaryBook != null && secondaryBook != null) {
-      return BookLookupResult(
-        book: primaryBook.merge(secondaryBook),
-        failures: failures,
-      );
-    }
     return BookLookupResult(
-      book: primaryBook ?? secondaryBook,
+      book: primaryBook != null && secondaryBook != null
+          ? primaryBook.merge(secondaryBook)
+          : primaryBook ?? secondaryBook,
       failures: failures,
     );
   }

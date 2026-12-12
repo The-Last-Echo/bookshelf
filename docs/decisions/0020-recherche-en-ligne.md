@@ -13,11 +13,16 @@
   Les réponses ne sont pas écrites dans la bibliothèque.
 - La politique générale et chaque préférence sont consultées via
   OnlineAccessPolicy.canUse avant l'attente de débit et avant chaque requête.
-  Une source désactivée lève OnlineAccessDisabled. Pour un ISBN commençant
-  par 978-2 ou 979-10, BnF est prioritaire ; Open Library est prioritaire
-  sinon. L'autre source complète les champs absents. Pour le texte, Open
-  Library est appelée en premier, les résultats sont dédoublonnés par ISBN-13
-  et plafonnés à 20 ; les erreurs partielles restent dans le résultat.
+  Une source désactivée lève OnlineAccessDisabled. Pour les ISBN commençant
+  par 978-2 ou 979-10, la BnF est prioritaire ; Open Library l'est sinon.
+  L'autre source complète les champs absents. Chaque notice conserve tous
+  ses ISBN normalisés en ISBN-13 ; une notice n'est retournée que si elle
+  porte l'ISBN demandé. Une notice sans ISBN ou portant seulement d'autres
+  ISBN est traitée comme introuvable, sans erreur. La BnF recherche par
+  `bib.fuzzyISBN all "<ISBN-13>"` (guillemets requis), et vérifie aussi
+  l'EAN 073$a après validation du préfixe 978/979 et de la clé. Pour le texte,
+  Open Library est appelée en premier, les résultats sont dédoublonnés par
+  ISBN-13 et plafonnés à 20 ; les erreurs partielles restent dans le résultat.
 - Le cache de résultats est limité à 50 entrées et à la durée de vie du service
   en mémoire. Aucun cache persistant, module téléchargeable, écran, migration
   ou changement de schéma n'est ajouté.
@@ -64,24 +69,36 @@ Documentation officielle consultée :
   données agrégées et aux images ; l'application attribue Open Library comme
   source et n'affirme pas de licence uniforme pour ces contenus.
 
+La cause du faux positif Open Library était double : `/search.json?isbn=...`
+peut renvoyer des documents sans inclure le champ `isbn` par défaut (la
+réponse précédente avait `q` vide et aucun ISBN) et l'adaptateur attribuait
+artificiellement l'ISBN demandé à toute notice reçue. Le service de fusion
+acceptait ensuite le premier résultat sans contrôle. Le paramètre `isbn` est
+bien documenté par l'API de recherche ; l'application demande désormais
+explicitement `fields=isbn,...`, normalise tous les ISBN de la notice et
+contrôle la correspondance dans l'adaptateur et dans le domaine. Les réponses
+capturées sont `openlibrary-isbn.json` (9780747532699 trouvé) et
+`openlibrary-not-found.json` (ISBN valide 9791000000008, zéro résultat).
+`openlibrary-incomplete.json` est volontairement une fixture minimale : une
+notice avec titre et liste ISBN vide, utilisée pour tester un résultat
+incomplet de recherche texte et son rejet en recherche ISBN.
+
 ## BnF
 
 Documentation officielle consultée : [API SRU du Catalogue général](https://catalogue.bnf.fr/api/SRU)
-et [documentation des API BnF](https://api.bnf.fr/fr). Le service SRU réel a
-été interrogé le 9 décembre 2026 :
+et [documentation des API BnF](https://api.bnf.fr/fr). Des requêtes réelles
+`bib.fuzzyISBN all "9782070555536"`, `... "9782070408504"` et
+`... "9782070360024"` renvoient chacune une notice. Les essais du 20 bis
+omettaient les guillemets. `bib.isbn all "2-07-055553-4"` renvoie également
+une notice, tandis que `bib.isbn all "9782070408504"` n'en renvoie pas.
 
-- explain annonce le format unimarcXchange (notice UNIMARC), les index
-  bib.isbn et bib.anywhere, ainsi que les champs de notice. C'est le format
-  retenu pour titre (200), auteur (200$f/g), éditeur/date (210/214), étendue
-  (215), langue (101), ISBN (010), résumé (330/327) et sujets (606/610).
-- Une recherche réelle bib.anywhere="Harry Potter" a renvoyé des notices
-  UNIMARC marcxchange ; elles sont conservées comme fixture.
-- Trois recherches réelles par ISBN ont renvoyé le diagnostic SRU 1/10. Le
-  service explain actuel ne liste pas bib.fuzzyISBN, alors que la demande
-  cite cet index. La recherche implémente bib.isbn ; le support de
-  bib.fuzzyISBN et les résultats ISBN du catalogue ne sont pas démontrés.
-  Le basculement de l'outil de catalogage de juin 2026 reste donc à surveiller
-  par tool/check_sources.dart.
+La fixture `bnf-isbn-found.xml` capture la réponse réelle trouvée par
+`bib.fuzzyISBN all "9782070555536"` et `bnf-isbn.xml` la réponse réelle sans
+notice pour `9791000000008`.
+
+- Le schéma `unimarcXchange` est conservé. Le parseur lit le titre (200), les
+  auteurs (700/701/702 ou 200$f/g), éditeur/date (210/214), étendue (215),
+  langue (101), tous les ISBN (010$a et EAN 073$a), résumé (330/327) et sujets (606/610).
 - Les conditions officielles de réutilisation des couvertures BnF n'ont pas
   pu être établies avec certitude ; aucune URL de couverture BnF n'est produite.
   Les métadonnées sont attribuées à la BnF sous Licence Ouverte.
@@ -99,7 +116,8 @@ Le vérificateur de contrat réseau n'est pas exécuté en CI et utilise le rés
 
     dart run tool/check_sources.dart
 
-Il interroge chaque source avec un ISBN connu et affiche le nombre de notices
-ou l'erreur SRU/réseau, afin de rendre visibles les changements de format.
+Il vérifie l'ISBN 9782070555536 (ou l'ISBN facultatif passé en argument) par
+recherche ISBN dans les deux sources et contrôle la présence du même ISBN. Il
+affiche OK/ÉCHEC par source et quitte avec le code 1 si un contrôle échoue.
 Tous les tests du dépôt utilisent des fixtures locales et n'accèdent jamais
 au réseau.

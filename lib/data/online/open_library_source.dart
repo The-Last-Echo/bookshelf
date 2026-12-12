@@ -20,10 +20,11 @@ class OpenLibrarySource implements MetadataSource {
   @override
   Future<List<BookMetadata>> lookupByIsbn(String isbn13) async {
     final normalized = normalizeIsbn(isbn13);
-    return _search(
-      'https://openlibrary.org/search.json?isbn=$normalized',
+    final books = await _search(
+      'https://openlibrary.org/search.json?isbn=$normalized&fields=isbn,title,author_name,publisher,first_publish_year,number_of_pages_median,language,subject,key,cover_i',
       normalized,
     );
+    return books.where((book) => book.hasIsbn13(normalized)).toList();
   }
 
   @override
@@ -75,9 +76,13 @@ class OpenLibrarySource implements MetadataSource {
     if (title is! String || title.trim().isEmpty) return null;
     final isbns = (doc['isbn'] as List? ?? const [])
         .whereType<String>()
+        .map(_validIsbn13)
+        .whereType<String>()
+        .toSet()
         .toList();
-    final selectedIsbn =
-        queriedIsbn ?? isbns.where((value) => value.length == 13).firstOrNull;
+    final selectedIsbn = queriedIsbn != null && isbns.contains(queriedIsbn)
+        ? queriedIsbn
+        : isbns.firstOrNull;
     final coverId = doc['cover_i'];
     final publishers = (doc['publisher'] as List? ?? const [])
         .whereType<String>();
@@ -107,11 +112,20 @@ class OpenLibrarySource implements MetadataSource {
       pageCount: pages is int ? pages : null,
       language: languages.firstOrNull,
       isbn13: selectedIsbn,
+      isbns: isbns,
       subjects: subjects,
       coverUrl: coverUrl,
       source: sourceId,
       sourceId: key is String ? key : 'isbn:${selectedIsbn ?? title}',
       attributions: const [MetadataSourceId.openLibrary],
     );
+  }
+
+  String? _validIsbn13(String value) {
+    try {
+      return normalizeIsbn(value);
+    } on InvalidIsbnException {
+      return null;
+    }
   }
 }

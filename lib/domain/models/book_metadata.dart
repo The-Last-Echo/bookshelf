@@ -13,6 +13,7 @@ class BookMetadata {
     this.pageCount,
     this.language,
     this.isbn13,
+    this.isbns = const <String>[],
     this.description,
     this.coverUrl,
     this.attributions = const <MetadataSourceId>[],
@@ -26,12 +27,18 @@ class BookMetadata {
   final int? pageCount;
   final String? language;
   final String? isbn13;
+
+  /// ISBNs present on this notice, normalized to ISBN-13 by data sources.
+  final List<String> isbns;
   final String? description;
   final List<String> subjects;
   final Uri? coverUrl;
   final MetadataSourceId source;
   final String sourceId;
   final List<MetadataSourceId> attributions;
+
+  bool hasIsbn13(String isbn13) =>
+      isbns.contains(isbn13) || this.isbn13 == isbn13;
 
   BookMetadata merge(BookMetadata other) => BookMetadata(
     title: _prefer(title, other.title)!,
@@ -42,6 +49,7 @@ class BookMetadata {
     pageCount: pageCount ?? other.pageCount,
     language: _prefer(language, other.language),
     isbn13: _prefer(isbn13, other.isbn13),
+    isbns: {...isbns, ...other.isbns, ?isbn13, ?other.isbn13}.toList(),
     description: _prefer(description, other.description),
     subjects: subjects.isNotEmpty ? subjects : other.subjects,
     coverUrl: coverUrl ?? other.coverUrl,

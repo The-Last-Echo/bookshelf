@@ -187,27 +187,136 @@ void main() {
     });
 
     test(
-      'analyse la réponse réelle introuvable et la fixture incomplète',
+      'une notice Open Library sans ISBN ne satisfait pas une recherche ISBN',
       () async {
-        final empty = OpenLibrarySource(
+        final incomplete = OpenLibrarySource(
+          FixtureFetcher(await fixture('openlibrary-incomplete.json')),
+          HostRateLimiter(delay: (_) async {}),
+          enabledPolicy(),
+        );
+        expect(await incomplete.lookupByIsbn('9791000000008'), isEmpty);
+      },
+    );
+
+    test(
+      'la réponse réelle Open Library sans notice donne un résultat vide',
+      () async {
+        final source = OpenLibrarySource(
           FixtureFetcher(await fixture('openlibrary-not-found.json')),
           HostRateLimiter(delay: (_) async {}),
           enabledPolicy(),
         );
-        expect(await empty.lookupByIsbn('9780000000002'), isEmpty);
+        expect(await source.lookupByIsbn('9791000000008'), isEmpty);
+      },
+    );
+
+    test(
+      'analyse une notice réellement incomplète de recherche texte',
+      () async {
         final incomplete = OpenLibrarySource(
           FixtureFetcher(await fixture('openlibrary-incomplete.json')),
           HostRateLimiter(delay: (_) async {}),
           enabledPolicy(),
         );
         final books = await incomplete.search('Notice minimale');
-        expect(books.single.title, 'The three voices of poetry');
+        expect(books.single.title, 'Notice minimale');
+        expect(books.single.authors, isEmpty);
+        expect(books.single.isbns, isEmpty);
         expect(books.single.pageCount, isNull);
+      },
+    );
+
+    test(
+      'normalise et conserve tous les ISBN de la notice Open Library',
+      () async {
+        final fetcher = FixtureFetcher(
+          HttpFetchResponse(
+            200,
+            const {},
+            utf8.encode(
+              '{"docs":[{"title":"Éditions","isbn":["0747532699","9782070360024"]}]}',
+            ),
+          ),
+        );
+        final source = OpenLibrarySource(
+          fetcher,
+          HostRateLimiter(delay: (_) async {}),
+          enabledPolicy(),
+        );
+        final books = await source.search('Éditions');
+        expect(
+          books.single.isbns,
+          containsAll(['9780747532699', '9782070360024']),
+        );
       },
     );
   });
 
   group('analyse des fixtures BnF', () {
+    test('recherche BnF par ISBN utilise fuzzyISBN entre guillemets', () async {
+      final fetcher = FixtureFetcher(await fixture('bnf-isbn-found.xml'));
+      final source = BnfSource(
+        fetcher,
+        HostRateLimiter(delay: (_) async {}),
+        enabledPolicy(),
+      );
+      final books = await source.lookupByIsbn('9782070555536');
+      expect(books, isNotEmpty);
+      expect(
+        fetcher.lastUri!.queryParameters['query'],
+        'bib.fuzzyISBN all "9782070555536"',
+      );
+    });
+
+    test('une notice BnF ISBN-10 en 010 est acceptée', () async {
+      final source = BnfSource(
+        FixtureFetcher(await fixture('bnf-isbn-found.xml')),
+        HostRateLimiter(delay: (_) async {}),
+        enabledPolicy(),
+      );
+      expect(await source.lookupByIsbn('9782070555536'), isNotEmpty);
+    });
+
+    test('une notice BnF portant un autre ISBN est refusée', () async {
+      final source = BnfSource(
+        FixtureFetcher(await fixture('bnf-isbn-found.xml')),
+        HostRateLimiter(delay: (_) async {}),
+        enabledPolicy(),
+      );
+      expect(await source.lookupByIsbn('9782070408504'), isEmpty);
+    });
+
+    test('un EAN 073 valide est accepté comme ISBN', () async {
+      const xml =
+          '<root><record><recordData><datafield tag="200"><subfield code="a">EAN</subfield></datafield><datafield tag="073"><subfield code="a">9782070555536</subfield></datafield></recordData></record></root>';
+      final source = BnfSource(
+        FixtureFetcher(HttpFetchResponse(200, const {}, utf8.encode(xml))),
+        HostRateLimiter(delay: (_) async {}),
+        enabledPolicy(),
+      );
+      expect(await source.lookupByIsbn('9782070555536'), hasLength(1));
+    });
+
+    test('une réponse fuzzyISBN réelle sans notice est vide', () async {
+      final source = BnfSource(
+        FixtureFetcher(await fixture('bnf-isbn.xml')),
+        HostRateLimiter(delay: (_) async {}),
+        enabledPolicy(),
+      );
+      expect(await source.lookupByIsbn('9791000000008'), isEmpty);
+    });
+
+    test('normalise et conserve les ISBN-10 et ISBN-13 de la notice', () async {
+      final source = BnfSource(
+        FixtureFetcher(await fixture('bnf-isbn-found.xml')),
+        HostRateLimiter(delay: (_) async {}),
+        enabledPolicy(),
+      );
+      final books = await source.search('Le Petit Prince et son jardin');
+      expect(books, isNotEmpty);
+      expect(books.first.isbns, contains('9782070555536'));
+    });
+
     test('analyse la réponse réelle de recherche texte', () async {
       final fetcher = FixtureFetcher(await fixture('bnf-search.xml'));
       final source = BnfSource(
@@ -356,31 +465,179 @@ void main() {
       expect(source.calls, 1);
     });
 
-    test('un ISBN français essaie Open Library après BnF désactivée', () async {
-      final primary = _StubSource(MetadataSourceId.bnf, []);
-      final fallback = _StubSource(MetadataSourceId.openLibrary, [
+    test(
+      'un ISBN français privilégie BnF puis utilise Open Library en repli',
+      () async {
+        final primary = _StubSource(MetadataSourceId.bnf, []);
+        final fallback = _StubSource(MetadataSourceId.openLibrary, [
+          const BookMetadata(
+            title: 'Livre repli',
+            authors: [],
+            subjects: [],
+            isbn13: '9782070360024',
+            source: MetadataSourceId.openLibrary,
+            sourceId: 'OL2',
+          ),
+        ]);
+        final result = await BookLookupService(
+          openLibrary: fallback,
+          bnf: primary,
+          policy: enabledPolicy(),
+        ).lookupByIsbn('9782070360024');
+        expect(result.book?.title, 'Livre repli');
+        expect(primary.calls, 1);
+        expect(fallback.calls, 1);
+        expect(result.failures, isEmpty);
+      },
+    );
+
+    test(
+      'BnF prioritaire et Open Library complète les champs manquants',
+      () async {
+        final primary = _StubSource(MetadataSourceId.bnf, [
+          const BookMetadata(
+            title: 'Titre BnF',
+            authors: [],
+            subjects: [],
+            isbn13: '9782070360024',
+            source: MetadataSourceId.bnf,
+            sourceId: 'BNF1',
+          ),
+        ]);
+        final secondary = _StubSource(MetadataSourceId.openLibrary, [
+          const BookMetadata(
+            title: 'Titre OL',
+            authors: [],
+            subjects: [],
+            isbn13: '9782070360024',
+            publisher: 'Gallimard',
+            source: MetadataSourceId.openLibrary,
+            sourceId: 'OL1',
+          ),
+        ]);
+        final result = await BookLookupService(
+          openLibrary: secondary,
+          bnf: primary,
+          policy: enabledPolicy(),
+        ).lookupByIsbn('9782070360024');
+        expect(result.book?.title, 'Titre BnF');
+        expect(result.book?.publisher, 'Gallimard');
+        expect(primary.calls, 1);
+        expect(secondary.calls, 1);
+      },
+    );
+
+    test(
+      'une notice sans l’ISBN demandé est introuvable, sans échec',
+      () async {
+        final source = _StubSource(MetadataSourceId.openLibrary, [
+          const BookMetadata(
+            title: 'Notice sans rapport',
+            authors: [],
+            subjects: [],
+            isbns: ['9780000000002'],
+            source: MetadataSourceId.openLibrary,
+            sourceId: 'OL-unrelated',
+          ),
+        ]);
+        final result = await BookLookupService(
+          openLibrary: source,
+          bnf: _StubSource(MetadataSourceId.bnf, []),
+          policy: enabledPolicy(),
+        ).lookupByIsbn('9780747532699');
+        expect(result.book, isNull);
+        expect(result.failures, isEmpty);
+      },
+    );
+
+    test('une notice sans ISBN est refusée pour une recherche ISBN', () async {
+      final source = _StubSource(MetadataSourceId.openLibrary, [
         const BookMetadata(
-          title: 'Livre repli',
+          title: 'Notice sans ISBN',
           authors: [],
           subjects: [],
-          isbn13: '9782070360024',
           source: MetadataSourceId.openLibrary,
-          sourceId: 'OL2',
+          sourceId: 'OL-no-isbn',
         ),
       ]);
       final result = await BookLookupService(
-        openLibrary: fallback,
-        bnf: primary,
-        policy: enabledPolicy(bnf: false),
-      ).lookupByIsbn('9782070360024');
-      expect(result.book?.title, 'Livre repli');
-      expect(primary.calls, 0);
-      expect(fallback.calls, 1);
-      expect(
-        result.failures[MetadataSourceId.bnf],
-        isA<OnlineAccessDisabled>(),
-      );
+        openLibrary: source,
+        bnf: _StubSource(MetadataSourceId.bnf, []),
+        policy: enabledPolicy(),
+      ).lookupByIsbn('9780747532699');
+      expect(result.book, isNull);
+      expect(result.failures, isEmpty);
     });
+
+    test(
+      'une source BnF désactivée est signalée et Open Library prend le relais',
+      () async {
+        final primary = _StubSource(MetadataSourceId.bnf, []);
+        final fallback = _StubSource(MetadataSourceId.openLibrary, [
+          const BookMetadata(
+            title: 'Livre repli',
+            authors: [],
+            subjects: [],
+            isbn13: '9782070360024',
+            source: MetadataSourceId.openLibrary,
+            sourceId: 'OL2',
+          ),
+        ]);
+        final result = await BookLookupService(
+          openLibrary: fallback,
+          bnf: primary,
+          policy: enabledPolicy(bnf: false),
+        ).lookupByIsbn('9782070360024');
+        expect(result.book?.title, 'Livre repli');
+        expect(primary.calls, 0);
+        expect(fallback.calls, 1);
+        expect(
+          result.failures[MetadataSourceId.bnf],
+          isA<OnlineAccessDisabled>(),
+        );
+      },
+    );
+
+    test('une notice ISBN-10 normalisée est acceptée', () async {
+      final source = _StubSource(MetadataSourceId.openLibrary, [
+        const BookMetadata(
+          title: 'Harry Potter',
+          authors: [],
+          subjects: [],
+          isbns: ['9780747532699'],
+          source: MetadataSourceId.openLibrary,
+          sourceId: 'OL-isbn10',
+        ),
+      ]);
+      final result = await BookLookupService(
+        openLibrary: source,
+        bnf: _StubSource(MetadataSourceId.bnf, []),
+        policy: enabledPolicy(),
+      ).lookupByIsbn('0747532699');
+      expect(result.book?.title, 'Harry Potter');
+    });
+
+    test(
+      'une notice avec plusieurs ISBN est acceptée si l’un correspond',
+      () async {
+        final source = _StubSource(MetadataSourceId.openLibrary, [
+          const BookMetadata(
+            title: 'Éditions multiples',
+            authors: [],
+            subjects: [],
+            isbns: ['9780000000002', '9780747532699'],
+            source: MetadataSourceId.openLibrary,
+            sourceId: 'OL-multiple',
+          ),
+        ]);
+        final result = await BookLookupService(
+          openLibrary: source,
+          bnf: _StubSource(MetadataSourceId.bnf, []),
+          policy: enabledPolicy(),
+        ).lookupByIsbn('9780747532699');
+        expect(result.book?.title, 'Éditions multiples');
+      },
+    );
 
     test(
       'la recherche fusionne les doublons ISBN et plafonne à vingt',

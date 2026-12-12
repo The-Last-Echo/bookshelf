@@ -20,7 +20,8 @@ class BnfSource implements MetadataSource {
   @override
   Future<List<BookMetadata>> lookupByIsbn(String isbn13) async {
     final normalized = normalizeIsbn(isbn13);
-    return _search('bib.isbn=$normalized');
+    final found = await _search('bib.fuzzyISBN all "$normalized"');
+    return found.where((book) => book.hasIsbn13(normalized)).toList();
   }
 
   @override
@@ -129,10 +130,17 @@ class BnfSource implements MetadataSource {
     final pageCount = extent == null
         ? null
         : int.tryParse(RegExp(r'\d+').firstMatch(extent)?.group(0) ?? '');
-    final isbn = values(
+    final isbns = values(
       '010',
       'a',
-    ).map(_validIsbn13).whereType<String>().firstOrNull;
+    ).map(_validIsbn13).whereType<String>().toSet().toList();
+    isbns.addAll(
+      values('073', 'a')
+          .map(_validEanIsbn13)
+          .whereType<String>()
+          .where((isbn) => !isbns.contains(isbn)),
+    );
+    final isbn = isbns.firstOrNull;
     final language = values('101', 'a').firstOrNull;
     final summary = [...values('330', 'a'), ...values('327', 'a')].firstOrNull;
     final id =
@@ -152,6 +160,7 @@ class BnfSource implements MetadataSource {
       pageCount: pageCount,
       language: language,
       isbn13: isbn,
+      isbns: isbns,
       description: summary,
       subjects: [...values('606', 'a'), ...values('610', 'a')],
       source: sourceId,
@@ -163,6 +172,16 @@ class BnfSource implements MetadataSource {
   String? _validIsbn13(String value) {
     try {
       return normalizeIsbn(value);
+    } on InvalidIsbnException {
+      return null;
+    }
+  }
+
+  String? _validEanIsbn13(String value) {
+    final ean = value.replaceAll(RegExp(r'[\s-]'), '');
+    if (!ean.startsWith('978') && !ean.startsWith('979')) return null;
+    try {
+      return normalizeIsbn(ean);
     } on InvalidIsbnException {
       return null;
     }
