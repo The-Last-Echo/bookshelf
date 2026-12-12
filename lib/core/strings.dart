@@ -433,6 +433,54 @@ class Strings {
   static const readingNotFound = 'Cette lecture est introuvable.';
   static const readingLoadingFailed = 'Impossible de charger les lectures.';
 
+  static const statisticsEmptyLibrary = 'Votre bibliothèque est encore vide.';
+  static const statisticsLoadingFailed =
+      'Impossible de charger les statistiques.';
+  static const statisticsLibrary = 'Bibliothèque';
+  static const statisticsStatusDistribution = 'Répartition par statut';
+  static const statisticsStatusToRead = 'À lire';
+  static const statisticsFinishedReadingsByYear =
+      'Lectures terminées par année';
+  static const statisticsUnknownYear = 'Année inconnue';
+  static const statisticsNoFinishedReadings = 'Aucune lecture terminée.';
+  static const statisticsAverageRating = 'Note moyenne';
+  static const statisticsRatedWork = 'œuvre notée';
+  static const statisticsRatedWorks = 'œuvres notées';
+  static const statisticsPagesRead = 'Pages lues';
+  static const statisticsPage = 'page';
+  static const statisticsPages = 'pages';
+  static const statisticsMostPresentGenres = 'Genres les plus présents';
+  static const statisticsNoGenres = 'Aucun genre disponible.';
+  static const statisticsLentLoans = 'Prêtés en cours';
+  static const statisticsBorrowedLoans = 'Empruntés en cours';
+  static const statisticsOverdueLoans = 'En retard';
+  static const statisticsLoan = 'prêt';
+  static const statisticsLoans = 'prêts';
+  static const statisticsFinishedReading = 'lecture terminée';
+  static const statisticsFinishedReadings = 'lectures terminées';
+  static const statisticsReadingWithoutPageCount =
+      'lecture sans nombre de pages';
+  static const statisticsReadingsWithoutPageCount =
+      'lectures sans nombre de pages';
+  static String statisticsCount(int count, String singular, String plural) =>
+      '$count ${count == 1 ? singular : plural}';
+  static String statisticsRatingValue(double rating, int workCount) =>
+      '${rating.toStringAsFixed(1).replaceFirst('.', ',')} sur 5 · '
+      '${statisticsCount(workCount, statisticsRatedWork, statisticsRatedWorks)}';
+  static String statisticsPagesValue(int pageCount, int missingReadings) =>
+      missingReadings == 0
+      ? statisticsCount(pageCount, statisticsPage, statisticsPages)
+      : 'Au moins ${statisticsCount(pageCount, statisticsPage, statisticsPages)} ; '
+            '${statisticsCount(missingReadings, statisticsReadingWithoutPageCount, statisticsReadingsWithoutPageCount)}.';
+  static String statisticsLoanValue(int count) =>
+      statisticsCount(count, statisticsLoan, statisticsLoans);
+  static String statisticsFinishedReadingsValue(int count) => statisticsCount(
+    count,
+    statisticsFinishedReading,
+    statisticsFinishedReadings,
+  );
+  static const statisticsLoanSection = 'Prêts et emprunts';
+
   static const collections = 'Collections';
   static const createCollection = 'Créer une collection';
   static const renameCollection = 'Renommer la collection';

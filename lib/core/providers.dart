@@ -9,6 +9,7 @@ import '../domain/backup/safety_backup_store.dart';
 import '../data/repositories/drift_loan_repository.dart';
 import '../data/repositories/drift_collection_repository.dart';
 import '../data/repositories/drift_reading_repository.dart';
+import '../data/repositories/drift_statistics_repository.dart';
 import '../data/repositories/drift_work_repository.dart';
 import '../domain/models/library_item.dart';
 import '../domain/models/library_query.dart';
@@ -20,6 +21,8 @@ import '../domain/models/work_detail.dart';
 import '../domain/repositories/loan_repository.dart';
 import '../domain/repositories/collection_repository.dart';
 import '../domain/repositories/reading_repository.dart';
+import '../domain/repositories/statistics_repository.dart';
+import '../domain/models/library_statistics.dart';
 import '../domain/repositories/work_repository.dart';
 import '../domain/repositories/settings_repository.dart';
 import '../domain/models/online_access_policy.dart';
@@ -124,6 +127,18 @@ final readingRepositoryProvider = Provider<ReadingRepository>((ref) {
     ref.watch(appDatabaseProvider),
     clock: ref.watch(clockProvider),
   );
+});
+
+final statisticsRepositoryProvider = Provider<StatisticsRepository>((ref) {
+  return DriftStatisticsRepository(ref.watch(appDatabaseProvider));
+});
+
+final libraryStatisticsProvider = StreamProvider<LibraryStatistics>((ref) {
+  final clock = ref.watch(clockProvider);
+  return ref
+      .watch(statisticsRepositoryProvider)
+      .watchStatisticsSnapshot()
+      .map((snapshot) => calculateLibraryStatistics(snapshot, today: clock()));
 });
 
 final loanRepositoryProvider = Provider<LoanRepository>((ref) {

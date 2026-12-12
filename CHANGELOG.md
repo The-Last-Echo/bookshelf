@@ -4,6 +4,8 @@
 
 ### Ajouté
 
+- Un écran de statistiques locales présente les lectures, les notes, les pages,
+  les genres et les prêts.
 - La recherche en ligne permet de trouver un livre, d’en prévisualiser les
   informations et de préremplir son formulaire d’ajout.
 - Réglages : sources en ligne désactivées par défaut.

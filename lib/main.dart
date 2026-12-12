@@ -11,6 +11,7 @@ import 'features/library/collections_screen.dart';
 import 'features/settings/backup_screen.dart';
 import 'features/settings/settings_screen.dart';
 import 'features/settings/online_sources_screen.dart';
+import 'features/statistics/statistics_screen.dart';
 
 void main() {
   runApp(const ProviderScope(child: BookshelfApp()));
@@ -39,10 +40,6 @@ class _BookshelfAppState extends State<BookshelfApp> {
                 label: Strings.library,
               ),
               NavigationDestination(
-                icon: Icon(Icons.bar_chart),
-                label: Strings.statistics,
-              ),
-              NavigationDestination(
                 icon: Icon(Icons.settings_outlined),
                 label: Strings.settings,
               ),
@@ -56,6 +53,10 @@ class _BookshelfAppState extends State<BookshelfApp> {
                 path: '/library',
                 builder: (context, state) => const LibraryScreen(),
                 routes: [
+                  GoRoute(
+                    path: 'statistics',
+                    builder: (context, state) => const StatisticsScreen(),
+                  ),
                   GoRoute(
                     path: 'collections',
                     builder: (context, state) => const CollectionsScreen(),
@@ -113,15 +114,6 @@ class _BookshelfAppState extends State<BookshelfApp> {
           StatefulShellBranch(
             routes: [
               GoRoute(
-                path: '/statistics',
-                builder: (context, state) =>
-                    const _EmptyPage(title: Strings.statistics),
-              ),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
                 path: '/settings',
                 builder: (context, state) => const SettingsScreen(),
                 routes: [
@@ -171,20 +163,6 @@ class _BookshelfAppState extends State<BookshelfApp> {
       ),
       themeMode: ThemeMode.system,
       routerConfig: _router,
-    );
-  }
-}
-
-class _EmptyPage extends StatelessWidget {
-  const _EmptyPage({required this.title});
-
-  final String title;
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(title)),
-      body: const SizedBox.expand(),
     );
   }
 }

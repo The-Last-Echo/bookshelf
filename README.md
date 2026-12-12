@@ -18,8 +18,9 @@ Hors ligne · Sans compte · Sans publicité · Sans collecte de données · GPL
 - Fiche d'un livre, modification et suppression annulable.
 - Gestion de plusieurs exemplaires et éditions par livre.
 - Suivi de lecture, prêts et emprunts, collections et favoris.
+- Statistiques locales sur les lectures, notes, pages, genres et prêts.
 - Filtres de bibliothèque et sauvegarde, vérification et restauration.
-- Pas encore disponibles : scan, statistiques et rappels.
+- Pas encore disponibles : scan et rappels.
 
 ## Lancer le projet
 

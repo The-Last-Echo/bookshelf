@@ -49,6 +49,12 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
             onPressed: () => context.push('/library/collections'),
             icon: const Icon(Icons.collections_bookmark_outlined),
           ),
+          IconButton(
+            key: const ValueKey('library-statistics-button'),
+            tooltip: Strings.statistics,
+            onPressed: () => context.push('/library/statistics'),
+            icon: const Icon(Icons.bar_chart),
+          ),
         ],
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(72),
