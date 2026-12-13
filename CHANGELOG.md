@@ -8,6 +8,8 @@
 
 ### Corrigé
 
+- Le démarrage n'affiche plus de flash gris.
+
 ## [0.1.0] - 2026-12-13
 
 Première version publique de Bookshelf, en pré-version : une bibliothèque

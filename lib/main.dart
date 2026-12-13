@@ -148,7 +148,7 @@ class _BookshelfAppState extends ConsumerState<BookshelfApp> {
     final appearance = ref.watch(appearanceProvider);
     return appearance.when(
       data: _buildApplication,
-      loading: () => const ColoredBox(color: Color(0xFF777777)),
+      loading: () => ColoredBox(color: _loadingSurfaceColor()),
       error: (error, stackTrace) => MaterialApp(
         home: Scaffold(
           body: Center(
@@ -172,3 +172,11 @@ class _BookshelfAppState extends ConsumerState<BookshelfApp> {
     );
   }
 }
+
+Color _loadingSurfaceColor() =>
+    (WidgetsBinding.instance.platformDispatcher.platformBrightness ==
+                Brightness.dark
+            ? darkAppTheme
+            : lightAppTheme)
+        .colorScheme
+        .surface;
