@@ -4,6 +4,15 @@ La V1 de Bookshelf est distribuée depuis GitHub Releases. La fabrication de
 l'APK est automatisée ; la release reste un brouillon jusqu'à ce que vous la
 publiiez vous-même sur GitHub.
 
+## Version de développement et version release
+
+Les versions de développement (« Bookshelf (dev) ») et release (« Bookshelf »)
+peuvent coexister sur le même appareil ; chacune conserve ses propres données
+et sa propre base. Si une ancienne version de développement est installée avec
+l'identifiant sans suffixe utilisé par la release, exportez une sauvegarde,
+puis désinstallez cette ancienne version avant la première installation de la
+release.
+
 ## 1. Créer et sauvegarder la clé de signature
 
 La clé de signature identifie durablement les APK officiels. Gardez-la secrète
