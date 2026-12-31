@@ -50,21 +50,47 @@ Les licences BSD-3-Clause et MIT sont compatibles avec GPL-3. Le verrou conserve
 facultative vers 3.0.0. Aucun changement de version n'a été fait au SDK Flutter,
 à `environment`, au schéma ou au `CHANGELOG.md`.
 
-## Versions volontairement laissées en retard
+## Versions laissées en retard lors de la décision du 06/12/2026
 
-- `go_router` 17.5.0 reste en retard sur 18.1.5 : cette montée majeure est
-  interdite par la phase C.
-- `build_runner` reste sur 2.16.2 plutôt que 2.17.1 : cette dernière exige
-  `build` 5.x. La borne `<2.17.0` évite cette montée majeure non nécessaire ;
-  2.16.2 suffit pour analyzer 14.x.
-- `drift_dev` reste sur 2.34.6 plutôt que 2.35.3. La version 2.35.2 change la
-  génération des noms de colonnes SQL tels que `text`, ce qui rendrait
-  inapplicable l'ajustement manuel documenté dans l'ADR 0005 si les snapshots
-  de migration devaient être régénérés. drift et drift_dev sont donc bornés à
-  `<2.35.0` en attendant de réviser cette procédure.
-- `drift` reste sur 2.34.4 plutôt que 2.35.4, pour rester dans la branche
-  compatible avec les bornes précédentes et éviter une montée sans nécessité
-  pour corriger l'avertissement.
+- `go_router` 17.5.0 était alors conservé à la place de 18.1.5 : cette montée
+  majeure était interdite par la phase C.
+- `build_runner` restait alors sur 2.16.2 plutôt que 2.17.1 : cette dernière
+  exigeait `build` 5.x. La borne `<2.17.0` évitait cette montée majeure alors
+  jugée non nécessaire ; 2.16.2 suffisait pour analyzer 14.x.
+- `drift_dev` était conservé à 2.34.6 plutôt qu'à 2.35.3. La version 2.35.2
+  change la génération des noms de colonnes SQL tels que `text`, ce qui aurait
+  rendu inapplicable l'ajustement manuel documenté dans l'ADR 0005 si les
+  snapshots de migration avaient dû être régénérés. drift et drift_dev étaient
+  donc bornés à `<2.35.0` en attendant de réviser cette procédure.
+- `drift` était conservé à 2.34.4 plutôt qu'à 2.35.4, pour rester dans la
+  branche compatible avec les bornes alors retenues et éviter une montée sans
+  nécessité pour corriger l'avertissement.
+
+## Adoption du 31/12/2026
+
+Versions adoptées :
+
+| Paquet | Version |
+| --- | --- |
+| `drift` | 2.36.0 |
+| `drift_dev` | 2.36.0 |
+| `build_runner` | 2.17.2 |
+| `uuid` | 4.7.0 |
+| `go_router` | 18.2.1 |
+| `material_ui` | 1.14.0 |
+| `file_picker` | 13.6.3 |
+| `path_provider` | 2.1.7 |
+| `xml` | 7.2.0 |
+
+`drift_flutter` 0.3.1, `flutter_riverpod` 3.5.0 et `flutter_lints` 6.0.0
+restent inchangés. Le plafond de `drift` et `drift_dev` est relevé à `<2.37.0`
+(contraintes `>=2.36.0 <2.37.0`) : le schéma SQL est identique, les snapshots
+de migration sont inchangés et les tests passent.
+
+Rappel de la règle des 14 jours : au 31/12/2026, toute version directe ou
+transitive retenue doit avoir été publiée le 17/12/2026 ou avant. Les dates de
+publication de chaque version modifiée dans `pubspec.lock` ont été vérifiées
+sur l'API de pub.dev.
 
 `TableMigration` n'est plus expérimental depuis drift 2.32.0. Les trois
 directives `ignore: experimental_member_use` de
