@@ -217,6 +217,29 @@ class Strings {
   static const isbn = 'ISBN';
   static const invalidIsbn =
       'Cet ISBN est invalide. Vérifiez les chiffres saisis.';
+  static const scannerTitle = 'Scanner un ISBN';
+  static const scannerClose = 'Fermer le scanner';
+  static const scannerInstruction =
+      'Placez le code-barres du dos du livre dans le cadre';
+  static const scannerPrivacy =
+      'La lecture se fait sur votre téléphone, rien n\'est enregistré.';
+  static const scannerManual = 'Saisir manuellement';
+  static const scannerInvalidCode = 'Ce code n\'est pas un ISBN';
+  static const scannerCameraDenied = 'La caméra est refusée ou indisponible.';
+  static const scannerCameraUnavailable =
+      'Aucune caméra n’est disponible sur cet appareil.';
+  static const scannerCameraSettings =
+      'Dans les réglages Android de Bookshelf, ouvrez Autorisations > Caméra '
+      'et choisissez Autoriser.';
+  static const scannerRetryPermission = 'Redemander l’autorisation';
+  static const scannerOpenSettings = 'Ouvrir les réglages';
+  static const scannerTorchOn = 'Allumer la lampe';
+  static const scannerTorchOff = 'Éteindre la lampe';
+  static const scannerUnexpectedError = 'Impossible d\'ouvrir le scanner.';
+  static const scannerTechnicalDetails = 'Détails techniques';
+  static const scannerUnknownError = 'Erreur inconnue';
+  static const scannerMissingErrorCause =
+      'Le scanner a signalé une erreur sans en préciser la cause.';
   static const duplicateIsbnTitle = 'ISBN déjà présent';
   static String duplicateIsbnConfirmation(String isbn) =>
       'Un livre avec l’ISBN $isbn existe déjà. Voulez-vous l’ajouter quand même ?';

@@ -4,7 +4,15 @@
 
 ### Ajouté
 
+- Le code-barres d'un livre peut être scanné avec la caméra pour renseigner
+  son ISBN.
+- Le scanner lit aussi les EAN-8, UPC-A et QR Code et avertit brièvement des
+  codes qui ne sont pas un ISBN sans interrompre le scan.
+
 ### Modifié
+
+- Le scanner d’ISBN présente des commandes intégrées au thème et permet de
+  redemander l’accès à la caméra ou d’ouvrir directement ses réglages.
 
 ### Corrigé
 

@@ -22,6 +22,23 @@ String normalizeIsbn(String isbn) {
   throw InvalidIsbnException(isbn);
 }
 
+String? normalizeScannedIsbn13(String text) {
+  if (!RegExp(r'^\d{13}$').hasMatch(text)) {
+    return null;
+  }
+  if (!text.startsWith('978') && !text.startsWith('979')) {
+    return null;
+  }
+  try {
+    final normalized = normalizeIsbn(text);
+    return normalized == text && _isValidIsbn13(normalized)
+        ? normalized
+        : null;
+  } on InvalidIsbnException {
+    return null;
+  }
+}
+
 bool _isValidIsbn10(String isbn) {
   if (!RegExp(r'^\d{9}[\dX]$').hasMatch(isbn)) {
     return false;

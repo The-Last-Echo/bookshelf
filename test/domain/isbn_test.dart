@@ -20,4 +20,32 @@ void main() {
       throwsA(isA<InvalidIsbnException>()),
     );
   });
+
+  test('normalizes a valid scanned 978 EAN-13', () {
+    expect(normalizeScannedIsbn13('9780306406157'), '9780306406157');
+  });
+
+  test('normalizes a valid scanned 979 EAN-13', () {
+    expect(normalizeScannedIsbn13('9791234567896'), '9791234567896');
+  });
+
+  test('rejects a scanned EAN-13 with an invalid checksum', () {
+    expect(normalizeScannedIsbn13('9780306406158'), isNull);
+  });
+
+  test('rejects a scanned EAN-13 that is not a book', () {
+    expect(normalizeScannedIsbn13('4006381333931'), isNull);
+  });
+
+  test('rejects a 12-digit scanned value', () {
+    expect(normalizeScannedIsbn13('978030640615'), isNull);
+  });
+
+  test('rejects an empty scanned value', () {
+    expect(normalizeScannedIsbn13(''), isNull);
+  });
+
+  test('rejects scanned text containing spaces', () {
+    expect(normalizeScannedIsbn13('978 0306406157'), isNull);
+  });
 }

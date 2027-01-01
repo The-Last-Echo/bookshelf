@@ -112,3 +112,21 @@ que la seconde exécution ne change aucun fichier généré, puis lancer
 `flutter analyze` et `flutter test`. Vérifier enfin que `git diff drift_schemas`
 est vide en l'absence de changement de schéma. Toute évolution réelle du schéma
 doit suivre les migrations et exports décrits dans l'ADR 0005.
+
+## Épingles du scan ISBN du 31/12/2026
+
+La résolution de `flutter_zxing 4.2.0` a produit plusieurs versions publiées
+après le plafond du 17/12/2026. Elles ont été remplacées par les dernières
+versions stables publiées à cette date ou avant :
+
+| Paquet | Refusé | Épinglé | Retrait possible |
+| --- | --- | --- | --- |
+| `archive` | 4.8.3, 26/12/2026 | 4.7.1 | 09/01/2027 |
+| `camera_android_camerax` | 0.7.6+5, 23/12/2026 | 0.7.6+4 | 06/01/2027 |
+| `camera_avfoundation` | 0.11.1+1, 30/12/2026 | 0.11.1 | 13/01/2027 |
+| `image` | 4.15.1, 26/12/2026 | 4.13.1 | 09/01/2027 |
+| `image_picker_android` | 0.8.13+26, 23/12/2026 | 0.8.13+25 | 06/01/2027 |
+
+Le verrou final ne contient aucune version de paquet hébergé publiée après
+le 17/12/2026. Les épingles peuvent être retirées à la date indiquée, après
+une nouvelle vérification du verrou et une résolution compatible.

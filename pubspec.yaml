@@ -19,6 +19,19 @@ dependencies:
   file_picker: 13.6.3
   path_provider: ^2.1.7
   xml: 7.2.0
+  flutter_zxing: 4.2.0
+
+dependency_overrides:
+  # Refusée : archive 4.8.3, publiée le 26/12/2026 ; retrait possible à compter du 09/01/2027
+  archive: 4.7.1
+  # Refusée : camera_android_camerax 0.7.6+5, publiée le 23/12/2026 ; retrait possible à compter du 06/01/2027
+  camera_android_camerax: 0.7.6+4
+  # Refusée : camera_avfoundation 0.11.1+1, publiée le 30/12/2026 ; retrait possible à compter du 13/01/2027
+  camera_avfoundation: 0.11.1
+  # Refusée : image 4.15.1, publiée le 26/12/2026 ; retrait possible à compter du 09/01/2027
+  image: 4.13.1
+  # Refusée : image_picker_android 0.8.13+26, publiée le 23/12/2026 ; retrait possible à compter du 06/01/2027
+  image_picker_android: 0.8.13+25
 
 dev_dependencies:
   flutter_test:

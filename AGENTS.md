@@ -53,5 +53,12 @@
 - `file_picker` : choix d'un fichier JSON de sauvegarde à importer ou à exporter.
 - `path_provider` : accès au dossier privé de sauvegardes de sécurité de l'application.
 - `xml` : analyse des réponses XML SRU de la BnF.
+- `flutter_zxing` 4.2.0 : lecture locale des codes-barres EAN-13 avec
+  le moteur zxing-cpp natif, sans ML Kit ni service Play.
 
 Les tests n'accèdent jamais au réseau.
+
+Les `dependency_overrides` sont réservés à l'application de la règle des
+14 jours : ils épinglent uniquement une dépendance transitive dont la
+dernière résolution publiée dépasserait le plafond autorisé, jusqu'à sa
+date de retrait explicitement datée.

@@ -19,6 +19,7 @@ import '../../domain/models/work.dart';
 import '../../domain/price.dart';
 import '../loans/loan_date_picker_tile.dart';
 import '../loans/person_name_field.dart';
+import '../scanner/isbn_scanner.dart';
 
 class AddBookScreen extends ConsumerStatefulWidget {
   const AddBookScreen({
@@ -194,6 +195,14 @@ class _AddBookScreenState extends ConsumerState<AddBookScreen> {
       _languageController.text = metadata.language ?? '';
       _summaryController.text = metadata.description ?? '';
     });
+  }
+
+  Future<void> _scanIsbn() async {
+    final isbn = await ref.read(isbnScannerProvider).scan(context);
+    if (isbn == null || !mounted) {
+      return;
+    }
+    setState(() => _isbnController.text = isbn);
   }
 
   Future<void> _selectPurchaseDate() async {
@@ -537,7 +546,15 @@ class _AddBookScreenState extends ConsumerState<AddBookScreen> {
                   TextFormField(
                     key: const ValueKey('book-isbn'),
                     controller: _isbnController,
-                    decoration: const InputDecoration(labelText: Strings.isbn),
+                    decoration: InputDecoration(
+                      labelText: Strings.isbn,
+                      suffixIcon: IconButton(
+                        key: const ValueKey('scan-book-isbn'),
+                        tooltip: Strings.scannerTitle,
+                        onPressed: _scanIsbn,
+                        icon: const Icon(Icons.document_scanner),
+                      ),
+                    ),
                     validator: _validateIsbn,
                   ),
                   const SizedBox(height: 16),

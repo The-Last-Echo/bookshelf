@@ -8,6 +8,7 @@ import '../../domain/models/book_lookup_query.dart';
 import '../../domain/models/book_metadata.dart';
 import '../../domain/models/metadata_lookup_error.dart';
 import '../../domain/models/book_lookup_result.dart';
+import '../scanner/isbn_scanner.dart';
 
 class OnlineBookSearchScreen extends ConsumerStatefulWidget {
   const OnlineBookSearchScreen({super.key});
@@ -197,6 +198,15 @@ class _OnlineBookSearchScreenState
     await context.push('/settings/online-sources');
   }
 
+  Future<void> _scanIsbn() async {
+    final isbn = await ref.read(isbnScannerProvider).scan(context);
+    if (isbn == null || !mounted) {
+      return;
+    }
+    setState(() => _queryController.text = isbn);
+    await _search();
+  }
+
   String _sourceName(MetadataSourceId source) =>
       source == MetadataSourceId.bnf ? Strings.bnf : Strings.openLibrary;
 
@@ -300,6 +310,12 @@ class _OnlineBookSearchScreenState
             decoration: InputDecoration(
               labelText: Strings.onlineQueryLabel,
               errorText: _inputMessage,
+              suffixIcon: IconButton(
+                key: const ValueKey('scan-online-isbn'),
+                tooltip: Strings.scannerTitle,
+                onPressed: _scanIsbn,
+                icon: const Icon(Icons.document_scanner),
+              ),
             ),
             onSubmitted: (_) => _search(),
           ),
