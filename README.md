@@ -5,7 +5,7 @@
 Bookshelf est une application Android pour cataloguer une bibliothèque personnelle de livres papier.
 Elle fonctionne hors ligne et conserve les données localement, sans compte.
 
-**Statut :** pré-version 0.1.0 disponible, voir [les releases](https://github.com/The-Last-Echo/bookshelf/releases).
+**Statut :** pré-version disponible, voir [les releases](https://github.com/The-Last-Echo/bookshelf/releases).
 
 ## Principes
 
@@ -20,7 +20,8 @@ Hors ligne · Sans compte · Sans publicité · Sans collecte de données · GPL
 - Suivi de lecture, prêts et emprunts, collections et favoris.
 - Statistiques locales sur les lectures, notes, pages, genres et prêts.
 - Filtres de bibliothèque et sauvegarde, vérification et restauration.
-- Pas encore disponibles : scan et rappels.
+- Scan du code-barres d'un livre par la caméra, lu localement sur le téléphone.
+- Pas encore disponibles : couvertures et rappels de prêt.
 
 ## Installation (Android 7.0 ou plus récent)
 

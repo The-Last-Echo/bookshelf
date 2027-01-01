@@ -4,19 +4,29 @@
 
 ### Ajouté
 
-- Le code-barres d'un livre peut être scanné avec la caméra pour renseigner
-  son ISBN.
-- Le scanner lit aussi les EAN-8, UPC-A et QR Code et avertit brièvement des
-  codes qui ne sont pas un ISBN sans interrompre le scan.
-
 ### Modifié
-
-- Le scanner d’ISBN présente des commandes intégrées au thème et permet de
-  redemander l’accès à la caméra ou d’ouvrir directement ses réglages.
 
 ### Corrigé
 
-- Le démarrage n'affiche plus de flash gris.
+## [0.2.0] - 2027-01-01
+
+Cette version ajoute le scan d’ISBN par caméra et corrige le démarrage.
+
+### Ajouté
+
+- Le code-barres d’un livre peut être scanné avec la caméra, depuis l’ajout d’un
+  livre ou la recherche en ligne, pour renseigner son ISBN. La lecture se fait
+  sur le téléphone, rien n’est enregistré ni envoyé ; les codes qui ne sont pas
+  un ISBN sont signalés sans interrompre le scan.
+
+### Modifié
+
+- Les composants internes de l’application ont été mis à jour (aucun changement
+  visible).
+
+### Corrigé
+
+- Le démarrage n’affiche plus de flash gris.
 
 ## [0.1.0] - 2026-12-13
 
