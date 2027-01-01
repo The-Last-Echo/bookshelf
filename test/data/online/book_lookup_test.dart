@@ -829,7 +829,7 @@ void main() {
         client.requests.single.requestHeaders.value(
           HttpHeaders.userAgentHeader,
         ),
-        'Bookshelf/0.1.0+1 (+https://github.com/the-last-echo/bookshelf)',
+        'Bookshelf/$appVersion (+https://github.com/the-last-echo/bookshelf)',
       );
     });
   });
@@ -852,7 +852,7 @@ void main() {
   test('le User-Agent suit le contrat applicatif', () {
     expect(
       bookshelfUserAgent(appVersion),
-      'Bookshelf/0.1.0+1 (+https://github.com/the-last-echo/bookshelf)',
+      'Bookshelf/$appVersion (+https://github.com/the-last-echo/bookshelf)',
     );
   });
 
