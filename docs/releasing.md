@@ -113,6 +113,11 @@ version: 0.1.1+2
 Le numéro X.Y.Z (`0.1.1`) doit correspondre exactement au tag Git ; le nombre
 après `+` (`2`) est le compteur de build Android et doit toujours augmenter.
 
+Mettez aussi à jour la constante `appVersion` de `lib/core/app_info.dart` avec
+la même valeur complète (par exemple `0.1.1+2`) : elle est utilisée dans le
+User-Agent des recherches en ligne, et le test `app_info_test.dart` échoue si
+elle diffère de `pubspec.yaml`.
+
 Dans `CHANGELOG.md` :
 
 1. Renommez l'en-tête `## [Non publié]` en
